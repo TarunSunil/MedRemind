@@ -156,6 +156,39 @@ h4 {
   clip-path: inset(50%);
 }
 
+.springy {
+  transition: transform var(--dur-spring) var(--ease-spring);
+  will-change: transform;
+}
+
+.springy:active {
+  transform: scale(0.94);
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+
+@media (hover: hover) {
+  .springy:hover {
+    transform: scale(1.03);
+  }
+
+  .springy:active {
+    transform: scale(0.94);
+  }
+}
+
+@keyframes chip-pop {
+  from { transform: scale(0.94); }
+  72% { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+.glass-chip[aria-pressed='true'],
+.glass-chip.is-on,
+.nav-tab.is-active {
+  animation: chip-pop 420ms var(--ease-spring) both;
+}
+
 .app-shell {
   min-height: 100dvh;
   padding: 1.25rem 1rem calc(7rem + env(safe-area-inset-bottom));
@@ -925,7 +958,6 @@ html[data-theme='dark'] .status-skipped {
   border: 0.2rem solid var(--border);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: loading-spin 900ms linear infinite;
 }
 
 .call-overlay {
@@ -1025,10 +1057,6 @@ html[data-theme='dark'] .status-skipped {
 .call-actions .call-skip {
   color: #bac3cc;
   background: transparent;
-}
-
-@keyframes loading-spin {
-  to { transform: rotate(360deg); }
 }
 
 @media (min-width: 45rem) {

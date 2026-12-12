@@ -1159,7 +1159,7 @@ function CallScreen({ ringing }: { ringing: NonNullable<ReturnType<typeof getSta
 
   return (
     <div className="call-overlay" role="alertdialog" aria-modal="true" aria-labelledby="call-title" aria-describedby="call-subtitle">
-      <div ref={callRef} className="call-content glass">
+      <div ref={callRef} className="call-content glass pop-in">
         <div className="call-bell ring-wiggle"><BellIcon /></div>
         <p id="call-subtitle" className="call-kicker">Medication reminder</p>
         <h2 id="call-title">Time to take <span>{ringing.names}</span></h2>
