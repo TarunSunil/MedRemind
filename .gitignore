@@ -25,3 +25,5 @@ dist-ssr
 *.sw?
 .impeccable/review/
 .playwright-mcp/
+
+.env*
