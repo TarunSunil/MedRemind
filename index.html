@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F6F8F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0E1513" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Private medication reminders that stay on your device." />
+    <link rel="icon" href="./favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" sizes="any" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon-180x180.png" />
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('theme') || 'system'
+      } catch {
+        document.documentElement.dataset.theme = 'system'
+      }
+    </script>
+    <title>MedReminder</title>
+  </head>
+  <body>
+    <!-- THESIS: Clear medication schedules and timely, actionable reminders; no complex tracking dashboard.
+      OWN-WORLD: Quiet clinical green, soft neutral surfaces, crisp controls, and direct language.
+      STORY: Add a course, see its schedule, and answer each reminder with one deliberate action.
+      FIRST VIEWPORT: Setup guidance and the medication form lead on mobile; the live medication list sits alongside them on wide screens.
+      FORM: The supplied MedReminder screens define the visual direction and the full-screen call is its signature interaction.
+      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

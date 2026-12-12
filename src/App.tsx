@@ -1,0 +1,810 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { exportAll, getKv, importAll, setKv } from './db'
+import {
+  initializeAlarmEngine,
+  prepareForMedicationAdd,
+  resetAlarmEngineAfterImport,
+  removeMedicationFromAlarms,
+  setKeepScreenOn,
+  skipDose,
+  snoozeDose,
+  stopAlarmEngine,
+  takeDose,
+  testCall,
+  unlockAlerts,
+} from './engine'
+import { assignTimes, to12h } from './lib/times'
+import { dayInfo, todayStr } from './lib/schedule'
+import { addMedication, deleteMedication, getState, loadStore, setTab, setTheme, subscribe } from './store'
+import type { DoseLog, Medication, Tab, Theme } from './types'
+
+function useAppState() {
+  return useSyncExternalStore(subscribe, getState, getState)
+}
+
+function BellIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M12 32.5c2.8-3 4-6.5 4-12.1 0-5.3 3.2-9.2 8-9.2s8 3.9 8 9.2c0 5.6 1.2 9.1 4 12.1H12Z"
+        stroke="currentColor"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M20.5 37c.7 1.5 1.9 2.3 3.5 2.3s2.8-.8 3.5-2.3" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function Header({ theme, onThemeChange }: { theme: Theme; onThemeChange: (theme: Theme) => void }) {
+  return (
+    <header className="app-header">
+      <h1>Medication reminders</h1>
+      <label className="theme-picker">
+        <span className="sr-only">Color theme</span>
+        <select value={theme} onChange={(event) => onThemeChange(event.target.value as Theme)}>
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </header>
+  )
+}
+
+function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
+  const tabs: Array<{ id: Tab; label: string; icon: string }> = [
+    { id: 'medications', label: 'Medications', icon: 'M12 3v18M3 12h18' },
+    { id: 'history', label: 'History', icon: 'M3 12a9 9 0 1 0 2.64-6.36M3 4v5h5m4-1v5l3 2' },
+    { id: 'settings', label: 'Settings', icon: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-6v2m0 15v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64' },
+  ]
+
+  return (
+    <nav className="primary-nav" aria-label="Main navigation">
+      {tabs.map((tab) => (
+        <button
+          className={`nav-tab${active === tab.id ? ' is-active' : ''}`}
+          key={tab.id}
+          type="button"
+          aria-current={active === tab.id ? 'page' : undefined}
+          onClick={() => onChange(tab.id)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d={tab.icon} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>{tab.label}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+function SetupCard() {
+  const [permission, setPermission] = useState(
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  )
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [keepOn, setKeepOn] = useState(false)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void getKv<boolean>('keepScreenOn').then((enabled) => {
+      if (active) setKeepOn(enabled ?? false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function enableNotifications() {
+    if (!('Notification' in window)) {
+      setPermission('unsupported')
+      setMessage('This browser does not support web notifications.')
+      return
+    }
+    try {
+      const result = await Notification.requestPermission()
+      setPermission(result)
+      setMessage(
+        result === 'granted'
+          ? 'Notifications are enabled.'
+          : result === 'denied'
+            ? 'Notifications are blocked. Change this in your browser or device settings.'
+            : 'Notifications were not enabled.',
+      )
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not request notification permission.')
+    }
+  }
+
+  async function toggleKeepOn(checked: boolean) {
+    try {
+      await setKeepScreenOn(checked)
+      setKeepOn(checked)
+      setMessage(checked ? 'The screen will stay awake while the app is open.' : '')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not change the screen setting.')
+    }
+  }
+
+  async function scheduleTest() {
+    try {
+      await testCall()
+      setMessage('Test call scheduled. Keep MedReminder open for the alert in 10 seconds.')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not schedule a test call.')
+    }
+  }
+
+  return (
+    <section className="panel setup-card" aria-labelledby="setup-heading">
+      <div className="panel-heading">
+        <h2 id="setup-heading">One-time setup for reliable call alerts</h2>
+      </div>
+      <div className="setup-actions">
+        <button className="setup-action" type="button" onClick={() => void enableNotifications()}>
+          <span className={`setup-number${permission === 'granted' ? ' is-done' : ''}`} aria-hidden="true">
+            {permission === 'granted' ? '✓' : '1'}
+          </span>
+          <span>{permission === 'granted' ? 'Notifications enabled' : 'Enable notifications'}</span>
+        </button>
+        <button
+          className="setup-action"
+          type="button"
+          onClick={() => {
+            unlockAlerts()
+            setSoundEnabled(true)
+            setMessage('Sound and voice are ready on this device.')
+          }}
+        >
+          <span className={`setup-number${soundEnabled ? ' is-done' : ''}`} aria-hidden="true">
+            {soundEnabled ? '✓' : '2'}
+          </span>
+          <span>{soundEnabled ? 'Sound and voice enabled' : 'Enable sound and voice'}</span>
+        </button>
+        <label className="setup-action setup-toggle">
+          <span className={`setup-number${keepOn ? ' is-done' : ''}`} aria-hidden="true">
+            {keepOn ? '✓' : '3'}
+          </span>
+          <span>Keep screen on</span>
+          <input
+            type="checkbox"
+            checked={keepOn}
+            onChange={(event) => void toggleKeepOn(event.target.checked)}
+            aria-label="Keep screen on while MedReminder is open"
+          />
+          <span className="switch" aria-hidden="true" />
+        </label>
+      </div>
+      <p className="setup-tip">
+        Use Add to Home screen to install. Xiaomi, Oppo, Vivo, Realme, and Samsung may also need Autostart.
+      </p>
+      <button className="text-button test-call-button" type="button" onClick={() => void scheduleTest()}>
+        Test call in 10 seconds
+      </button>
+      {message && <p className="inline-message" role="status">{message}</p>}
+      {permission === 'denied' && (
+        <p className="inline-warning">
+          Your browser blocked notifications. Re-enable them in site permissions to receive banner alerts.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function TimeChip({
+  value,
+  index,
+  onChange,
+}: {
+  value: string
+  index: number
+  onChange: (value: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  function openPicker() {
+    const input = inputRef.current
+    if (!input) return
+    if (input.showPicker) input.showPicker()
+    else input.click()
+  }
+
+  return (
+    <span className="time-chip-wrap">
+      <button className="time-chip" type="button" onClick={openPicker} aria-label={`Change reminder time ${index + 1}, ${to12h(value)}`}>
+        {to12h(value)}
+      </button>
+      <input
+        className="visually-hidden-time"
+        ref={inputRef}
+        type="time"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={`Reminder time ${index + 1}`}
+        tabIndex={-1}
+      />
+    </span>
+  )
+}
+
+function AddMedicationForm({
+  wakeTime,
+  sleepTime,
+}: {
+  wakeTime: string
+  sleepTime: string
+}) {
+  const [name, setName] = useState('')
+  const [doseCount, setDoseCount] = useState(3)
+  const [times, setTimes] = useState(() => assignTimes(3))
+  const [durationDays, setDurationDays] = useState(5)
+  const [error, setError] = useState('')
+  const [added, setAdded] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  function changeCount(count: number) {
+    setDoseCount(count)
+    setTimes(assignTimes(count, wakeTime, sleepTime))
+    setError('')
+  }
+
+  function changeTime(index: number, value: string) {
+    setTimes((current) => current.map((time, position) => (position === index ? value : time)).sort())
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const cleanName = name.trim()
+    if (!cleanName) {
+      setError('Enter a medication name.')
+      return
+    }
+    if (times.some((time) => !/^\d{2}:\d{2}$/.test(time))) {
+      setError('Choose a time for every reminder.')
+      return
+    }
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365) {
+      setError('Duration must be between 1 and 365 days.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      await prepareForMedicationAdd()
+      await addMedication({
+        name: cleanName,
+        times,
+        startDate: todayStr(),
+        durationDays,
+      })
+      setAdded(`${cleanName} added to your reminders.`)
+      setName('')
+      setDoseCount(3)
+      setTimes(assignTimes(3, wakeTime, sleepTime))
+      setDurationDays(5)
+      setError('')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save this medication. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="panel add-panel" aria-labelledby="add-heading">
+      <div className="panel-heading">
+        <h2 id="add-heading">Add medication</h2>
+      </div>
+      <form className="medication-form" onSubmit={(event) => void submit(event)}>
+        <label className="field-label" htmlFor="medication-name">Medication name</label>
+        <input
+          className="text-input"
+          id="medication-name"
+          type="text"
+          maxLength={80}
+          autoComplete="off"
+          placeholder="e.g. Cetirizine"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+        />
+
+        <fieldset className="dose-picker">
+          <legend className="field-label">Times per day</legend>
+          <div className="dose-options">
+            {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => (
+              <button
+                className={`dose-option${doseCount === count ? ' is-selected' : ''}`}
+                key={count}
+                type="button"
+                aria-pressed={doseCount === count}
+                onClick={() => changeCount(count)}
+              >
+                {count}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="time-picker">
+          <legend className="field-label">Reminder times <span>(tap to change)</span></legend>
+          <div className="time-options">
+            {times.map((time, index) => (
+              <TimeChip
+                key={`${index}-${doseCount}`}
+                value={time}
+                index={index}
+                onChange={(value) => changeTime(index, value)}
+              />
+            ))}
+          </div>
+        </fieldset>
+
+        <label className="field-label" htmlFor="duration-days">Duration (days)</label>
+        <input
+          className="text-input"
+          id="duration-days"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={365}
+          value={durationDays}
+          onChange={(event) => setDurationDays(Number(event.target.value))}
+          required
+        />
+
+        {error && <p className="form-message is-error" role="alert">{error}</p>}
+        {added && <p className="form-message" role="status">{added}</p>}
+        <button className="primary-button add-button" type="submit" disabled={saving}>
+          {saving ? 'Saving…' : 'Add medication'}
+        </button>
+      </form>
+    </section>
+  )
+}
+
+function MedicationCard({ medication, onDelete }: { medication: Medication; onDelete: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const info = dayInfo(medication)
+  const status =
+    info.status === 'upcoming'
+      ? 'Starts soon'
+      : info.status === 'completed'
+        ? 'Completed'
+        : `Day ${info.day} of ${medication.durationDays}`
+
+  return (
+    <li className="medication-card">
+      <div className="medication-copy">
+        <h3>{medication.name}</h3>
+        <p className="medication-times">{medication.times.map(to12h).join(' · ')}</p>
+        <p className={`course-status${info.status === 'completed' ? ' is-complete' : ''}`}>{status}</p>
+      </div>
+      {confirming ? (
+        <div className="delete-confirm" aria-label={`Delete ${medication.name}?`}>
+          <span>Delete?</span>
+          <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
+          <button className="danger-text" type="button" onClick={onDelete}>Confirm</button>
+        </div>
+      ) : (
+        <button className="text-button delete-button" type="button" onClick={() => setConfirming(true)}>
+          Delete
+        </button>
+      )}
+    </li>
+  )
+}
+
+function MedicationList({ medications }: { medications: Medication[] }) {
+  async function remove(id: string) {
+    await removeMedicationFromAlarms(id)
+    await deleteMedication(id)
+  }
+
+  return (
+    <section className="list-panel" aria-labelledby="list-heading">
+      <div className="list-heading">
+        <h2 id="list-heading">Your medications</h2>
+        {medications.length > 0 && <span className="count-label">{medications.length}</span>}
+      </div>
+      {medications.length === 0 ? (
+        <div className="empty-state">
+          <p>No medications yet.</p>
+          <span>Add a medication above to create your first reminder.</span>
+        </div>
+      ) : (
+        <ul className="medication-list">
+          {medications.map((medication) => (
+            <MedicationCard
+              key={medication.id}
+              medication={medication}
+              onDelete={() => void remove(medication.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function MedicationsPage({
+  medications,
+  wakeTime,
+  sleepTime,
+}: {
+  medications: Medication[]
+  wakeTime: string
+  sleepTime: string
+}) {
+  return (
+    <div className="medications-layout">
+      <div className="medications-entry">
+        <SetupCard />
+        <AddMedicationForm wakeTime={wakeTime} sleepTime={sleepTime} />
+      </div>
+      <MedicationList medications={medications} />
+    </div>
+  )
+}
+
+function dateLabel(timestamp: number) {
+  const date = new Date(timestamp)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  const sameDay = (left: Date, right: Date) =>
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  if (sameDay(date, today)) return 'Today'
+  if (sameDay(date, yesterday)) return 'Yesterday'
+  return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+function statusLabel(status: DoseLog['status']) {
+  return {
+    TAKEN: 'Taken',
+    SKIPPED: 'Skipped',
+    SNOOZED: 'Snoozed',
+    MISSED: 'Missed',
+  }[status]
+}
+
+function HistoryPage({ logs }: { logs: DoseLog[] }) {
+  const groups = useMemo(() => {
+    const result = new Map<string, DoseLog[]>()
+    logs.forEach((log) => {
+      const key = new Date(log.scheduledAt).toDateString()
+      result.set(key, [...(result.get(key) ?? []), log])
+    })
+    return [...result.entries()]
+  }, [logs])
+
+  return (
+    <section className="history-page" aria-labelledby="history-heading">
+      <div className="page-title-row">
+        <div>
+          <h2 id="history-heading">Dose history</h2>
+          <p>Recent reminders and how they were handled.</p>
+        </div>
+      </div>
+      {groups.length === 0 ? (
+        <div className="empty-state">
+          <p>Your history will appear here.</p>
+          <span>When a reminder rings, choose Taken, Snooze, or Skip.</span>
+        </div>
+      ) : (
+        <div className="history-groups">
+          {groups.map(([key, dayLogs]) => (
+            <section className="history-group" key={key} aria-label={dateLabel(dayLogs[0].scheduledAt)}>
+              <h3>{dateLabel(dayLogs[0].scheduledAt)}</h3>
+              <ul>
+                {dayLogs.map((log) => (
+                  <li className="history-row" key={log.id}>
+                    <div className="history-medication">
+                      <strong>{log.medName}</strong>
+                      <span>{new Date(log.scheduledAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+                    </div>
+                    <span className={`dose-status status-${log.status.toLowerCase()}`}>
+                      {statusLabel(log.status)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SettingsPage({
+  wakeTime,
+  sleepTime,
+  onWakeChange,
+  onSleepChange,
+  storageProtected,
+}: {
+  wakeTime: string
+  sleepTime: string
+  onWakeChange: (value: string) => void
+  onSleepChange: (value: string) => void
+  storageProtected: boolean | null
+}) {
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  async function downloadBackup() {
+    try {
+      const backup = await exportAll()
+      const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'medreminder-backup.json'
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+      setError('')
+      setMessage('Backup downloaded.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not export your backup.')
+    }
+  }
+
+  async function restoreBackup(file: File | undefined) {
+    if (!file) return
+    try {
+      const data: unknown = JSON.parse(await file.text())
+      await importAll(data)
+      await resetAlarmEngineAfterImport()
+      await loadStore()
+      window.dispatchEvent(new CustomEvent('medreminder:backup-imported'))
+      setError('')
+      setMessage('Backup restored. Your medications and history have been replaced with the backup.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not import that backup.')
+    } finally {
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+
+  return (
+    <section className="settings-page" aria-labelledby="settings-heading">
+      <div className="page-title-row">
+        <div>
+          <h2 id="settings-heading">Settings</h2>
+          <p>Make reminders fit your day and keep your data safe.</p>
+        </div>
+      </div>
+
+      <section className="panel settings-section" aria-labelledby="routine-heading">
+        <div className="panel-heading">
+          <h3 id="routine-heading">Your day</h3>
+          <p>Used to space out reminders for four or more doses.</p>
+        </div>
+        <div className="settings-fields">
+          <label className="setting-field">
+            <span>Wake up</span>
+            <input type="time" value={wakeTime} onChange={(event) => onWakeChange(event.target.value)} />
+          </label>
+          <label className="setting-field">
+            <span>Bedtime</span>
+            <input type="time" value={sleepTime} onChange={(event) => onSleepChange(event.target.value)} />
+          </label>
+        </div>
+      </section>
+
+      <section className="panel settings-section" aria-labelledby="backup-heading">
+        <div className="panel-heading">
+          <h3 id="backup-heading">Your data</h3>
+          <p>Medications and history stay on this device unless you export them.</p>
+        </div>
+        <div className="backup-actions">
+          <button className="secondary-button" type="button" onClick={() => void downloadBackup()}>
+            Export backup
+          </button>
+          <button className="secondary-button" type="button" onClick={() => fileInput.current?.click()}>
+            Import backup
+          </button>
+          <input
+            ref={fileInput}
+            className="sr-only"
+            type="file"
+            accept="application/json,.json"
+            aria-label="Choose a MedReminder backup file"
+            onChange={(event) => void restoreBackup(event.target.files?.[0])}
+          />
+        </div>
+        <p className="storage-status" role="status">
+          Storage: <strong>{storageProtected === null ? 'Checking…' : storageProtected ? 'Protected' : 'Not protected'}</strong>
+        </p>
+      </section>
+
+      <section className="panel honest-limit" aria-labelledby="limit-heading">
+        <h3 id="limit-heading">About web reminders</h3>
+        <p>
+          A web app can only ring while this page or its installed app is running. Phones may suspend a closed
+          page, so reminders are not guaranteed when the app is closed or the phone is locked. Reliable
+          background alarms need a native Android app or a push server.
+        </p>
+      </section>
+
+      {message && <p className="settings-message" role="status">{message}</p>}
+      {error && <p className="settings-message is-error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+function CallScreen({ ringing }: { ringing: NonNullable<ReturnType<typeof getState>['ringing']> }) {
+  const takenRef = useRef<HTMLButtonElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    takenRef.current?.focus()
+
+    function trapFocus(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        void skipDose()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.call-overlay button:not([disabled])'))
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+
+    document.addEventListener('keydown', trapFocus)
+    return () => {
+      document.removeEventListener('keydown', trapFocus)
+      document.body.style.overflow = previousOverflow
+      previousFocus.current?.focus()
+    }
+  }, [])
+
+  return (
+    <div className="call-overlay" role="alertdialog" aria-modal="true" aria-labelledby="call-title" aria-describedby="call-subtitle">
+      <div className="call-content">
+        <div className="call-bell"><BellIcon /></div>
+        <p id="call-subtitle" className="call-kicker">Medication reminder</p>
+        <h2 id="call-title">Time to take <span>{ringing.names}</span></h2>
+        <div className="call-actions">
+          <button ref={takenRef} className="call-taken" type="button" onClick={() => void takeDose()}>
+            Taken
+          </button>
+          <button className="call-snooze" type="button" onClick={() => void snoozeDose()}>
+            Snooze 10 min
+          </button>
+          <button className="call-skip" type="button" onClick={() => void skipDose()}>
+            Skip this dose
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function App() {
+  const state = useAppState()
+  const [wakeTime, setWakeTime] = useState('07:00')
+  const [sleepTime, setSleepTime] = useState('23:00')
+  const [storageProtected, setStorageProtected] = useState<boolean | null>(null)
+  const [startupError, setStartupError] = useState('')
+  const [appError, setAppError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let engineStarted = false
+    async function start() {
+      try {
+        await loadStore()
+        const [savedWake, savedSleep] = await Promise.all([
+          getKv<string>('wakeTime'),
+          getKv<string>('sleepTime'),
+        ])
+        if (!active) return
+        setWakeTime(savedWake ?? '07:00')
+        setSleepTime(savedSleep ?? '23:00')
+        const storage = navigator.storage
+        const existingProtection = await storage?.persisted?.()
+        const protectedStorage = existingProtection || (await storage?.persist?.()) || false
+        if (active) setStorageProtected(protectedStorage)
+        await initializeAlarmEngine()
+        engineStarted = true
+      } catch (reason) {
+        if (active) {
+          setStartupError(
+            reason instanceof Error ? reason.message : 'MedReminder could not load its saved data.',
+          )
+        }
+      }
+    }
+    void start()
+    const onBackupImported = () => {
+      window.location.reload()
+    }
+    window.addEventListener('medreminder:backup-imported', onBackupImported)
+    return () => {
+      active = false
+      window.removeEventListener('medreminder:backup-imported', onBackupImported)
+      if (engineStarted) void stopAlarmEngine()
+    }
+  }, [])
+
+  async function updateRoutine(key: 'wakeTime' | 'sleepTime', value: string) {
+    try {
+      await setKv(key, value)
+      if (key === 'wakeTime') setWakeTime(value)
+      else setSleepTime(value)
+      setAppError('')
+    } catch (reason) {
+      setAppError(reason instanceof Error ? reason.message : 'Could not save your day settings.')
+    }
+  }
+
+  async function updateTheme(theme: Theme) {
+    try {
+      await setTheme(theme)
+      setAppError('')
+    } catch (reason) {
+      setAppError(reason instanceof Error ? reason.message : 'Could not save your theme preference.')
+    }
+  }
+
+  if (!state.ready) {
+    return (
+      <div className="loading-shell" aria-label="Loading medication reminders" role="status">
+        <span className="loading-mark" />
+        <span>Loading your reminders…</span>
+        {startupError && <p className="startup-error">{startupError}</p>}
+      </div>
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      <Header theme={state.theme} onThemeChange={(theme) => void updateTheme(theme)} />
+      <Navigation active={state.tab} onChange={setTab} />
+      <main className="app-main">
+        {startupError && <p className="startup-error" role="alert">{startupError}</p>}
+        {appError && <p className="startup-error" role="alert">{appError}</p>}
+        {state.tab === 'medications' && (
+          <MedicationsPage medications={state.meds} wakeTime={wakeTime} sleepTime={sleepTime} />
+        )}
+        {state.tab === 'history' && <HistoryPage logs={state.logs} />}
+        {state.tab === 'settings' && (
+          <SettingsPage
+            wakeTime={wakeTime}
+            sleepTime={sleepTime}
+            onWakeChange={(value) => void updateRoutine('wakeTime', value)}
+            onSleepChange={(value) => void updateRoutine('sleepTime', value)}
+            storageProtected={storageProtected}
+          />
+        )}
+      </main>
+      {state.ringing && <CallScreen key={`${state.ringing.at}-${state.ringing.startedAt}`} ringing={state.ringing} />}
+    </div>
+  )
+}
+
+export default App
