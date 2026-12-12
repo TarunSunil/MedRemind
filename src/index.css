@@ -116,6 +116,18 @@ select:focus-visible {
   min-height: 100dvh;
 }
 
+body.glass-backdrop,
+#root,
+.app-shell,
+.app-main,
+.medications-layout,
+.medications-entry,
+.list-panel,
+.history-page,
+.settings-page {
+  background: transparent;
+}
+
 h1,
 h2,
 h3,
