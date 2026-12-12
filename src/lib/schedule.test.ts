@@ -21,6 +21,12 @@ describe('nextDose', () => {
     )
   })
 
+  it('advances to the next day after the last scheduled time today', () => {
+    expect(nextDose([med()], dateAt('2026-01-02', '19:30'))?.at).toBe(
+      dateAt('2026-01-03', '08:00'),
+    )
+  })
+
   it('merges medicines due at the same minute', () => {
     const other = med({ id: 'b', name: 'Vitamin D', times: ['13:30'] })
     expect(nextDose([med(), other], dateAt('2026-01-02', '09:00'))).toEqual({
@@ -38,6 +44,12 @@ describe('nextDose', () => {
 
   it('returns null after the final dose of a one-day course', () => {
     expect(nextDose([med({ durationDays: 1, times: ['08:00'] })], dateAt('2026-01-01', '08:00'))).toBeNull()
+  })
+
+  it('stops scheduling after the final day of a multi-day course', () => {
+    expect(
+      nextDose([med({ durationDays: 2, times: ['19:30'] })], dateAt('2026-01-02', '19:30')),
+    ).toBeNull()
   })
 
   it('returns exactly the scheduled doses across the full course', () => {
