@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { exportAll, getKv, importAll, setKv } from './db'
+import { useLiquidGlass } from './lib/useLiquidGlass'
 import {
   initializeAlarmEngine,
   prepareForMedicationAdd,
@@ -56,23 +57,41 @@ function BellIcon({ className }: { className?: string }) {
   )
 }
 
-function Header({ theme, onThemeChange }: { theme: Theme; onThemeChange: (theme: Theme) => void }) {
+function Header({
+  active,
+  onChange,
+  theme,
+  onThemeChange,
+}: {
+  active: Tab
+  onChange: (tab: Tab) => void
+  theme: Theme
+  onThemeChange: (theme: Theme) => void
+}) {
+  const headerRef = useRef<HTMLElement | null>(null)
+  useLiquidGlass(headerRef)
+
   return (
-    <header className="app-header">
+    <header ref={headerRef} className="app-header glass">
       <h1>Medication reminders</h1>
-      <label className="theme-picker">
-        <span className="sr-only">Color theme</span>
-        <select value={theme} onChange={(event) => onThemeChange(event.target.value as Theme)}>
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
+      <div className="header-controls">
+        <Navigation active={active} onChange={onChange} />
+        <label className="theme-picker">
+          <span>Theme</span>
+          <select value={theme} onChange={(event) => onThemeChange(event.target.value as Theme)}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </div>
     </header>
   )
 }
 
 function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
+  const navRef = useRef<HTMLElement | null>(null)
+  useLiquidGlass(navRef)
   const tabs: Array<{ id: Tab; label: string; icon: string }> = [
     { id: 'medications', label: 'Medications', icon: 'M12 3v18M3 12h18' },
     { id: 'history', label: 'History', icon: 'M3 12a9 9 0 1 0 2.64-6.36M3 4v5h5m4-1v5l3 2' },
@@ -80,10 +99,15 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
   ]
 
   return (
-    <nav className="primary-nav" aria-label="Main navigation">
+    <nav ref={navRef} className="primary-nav glass" aria-label="Main navigation">
+      <span
+        className="nav-indicator"
+        aria-hidden="true"
+        style={{ transform: `translateX(${tabs.findIndex((tab) => tab.id === active) * 100}%)` }}
+      />
       {tabs.map((tab) => (
         <button
-          className={`nav-tab${active === tab.id ? ' is-active' : ''}`}
+          className={`nav-tab glass-chip springy${active === tab.id ? ' is-active' : ''}`}
           key={tab.id}
           type="button"
           aria-current={active === tab.id ? 'page' : undefined}
@@ -93,6 +117,7 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
             <path d={tab.icon} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span>{tab.label}</span>
+          <span className="nav-check" aria-hidden="true">{active === tab.id ? '✓' : ''}</span>
         </button>
       ))}
     </nav>
@@ -158,19 +183,19 @@ function SetupCard() {
   }
 
   return (
-    <section className="panel setup-card" aria-labelledby="setup-heading">
+    <section className="panel setup-card glass" aria-labelledby="setup-heading">
       <div className="panel-heading">
         <h2 id="setup-heading">One-time setup for reliable call alerts</h2>
       </div>
       <div className="setup-actions">
-        <button className="setup-action" type="button" onClick={() => void enableNotifications()}>
+        <button className="setup-action springy" type="button" onClick={() => void enableNotifications()}>
           <span className={`setup-number${permission === 'granted' ? ' is-done' : ''}`} aria-hidden="true">
             {permission === 'granted' ? '✓' : '1'}
           </span>
           <span>{permission === 'granted' ? 'Notifications enabled' : 'Enable notifications'}</span>
         </button>
         <button
-          className="setup-action"
+          className="setup-action springy"
           type="button"
           onClick={() => {
             unlockAlerts()
@@ -200,7 +225,7 @@ function SetupCard() {
       <p className="setup-tip">
         Use Add to Home screen to install. Xiaomi, Oppo, Vivo, Realme, and Samsung may also need Autostart.
       </p>
-      <button className="text-button test-call-button" type="button" onClick={() => void scheduleTest()}>
+      <button className="text-button springy test-call-button" type="button" onClick={() => void scheduleTest()}>
         Test call in 10 seconds
       </button>
       {message && <p className="inline-message" role="status">{message}</p>}
@@ -233,7 +258,7 @@ function TimeChip({
 
   return (
     <span className="time-chip-wrap">
-      <button className="time-chip" type="button" onClick={openPicker} aria-label={`Change reminder time ${index + 1}, ${to12h(value)}`}>
+      <button className="time-chip glass-chip springy" type="button" onClick={openPicker} aria-label={`Change reminder time ${index + 1}, ${to12h(value)}`}>
         {to12h(value)}
       </button>
       <input
@@ -256,6 +281,8 @@ function AddMedicationForm({
   wakeTime: string
   sleepTime: string
 }) {
+  const panelRef = useRef<HTMLElement | null>(null)
+  useLiquidGlass(panelRef)
   const [name, setName] = useState('')
   const [say, setSay] = useState('')
   const [doseCount, setDoseCount] = useState(3)
@@ -328,7 +355,7 @@ function AddMedicationForm({
   }
 
   return (
-    <section className="panel add-panel" aria-labelledby="add-heading">
+    <section ref={panelRef} className="panel add-panel glass" aria-labelledby="add-heading">
       <div className="panel-heading">
         <h2 id="add-heading">Add medication</h2>
       </div>
@@ -359,7 +386,7 @@ function AddMedicationForm({
             onChange={(event) => setSay(event.target.value)}
           />
           <button
-            className="secondary-button hear-button"
+            className="secondary-button glass-chip springy hear-button"
             type="button"
             onClick={() => void hearName()}
             disabled={!name.trim() || saving}
@@ -374,13 +401,13 @@ function AddMedicationForm({
           <div className="dose-options">
             {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => (
               <button
-                className={`dose-option${doseCount === count ? ' is-selected' : ''}`}
+                className={`dose-option glass-chip springy${doseCount === count ? ' is-selected' : ''}`}
                 key={count}
                 type="button"
                 aria-pressed={doseCount === count}
                 onClick={() => changeCount(count)}
               >
-                {count}
+                {doseCount === count ? `✓ ${count}` : count}
               </button>
             ))}
           </div>
@@ -415,7 +442,7 @@ function AddMedicationForm({
 
         {error && <p className="form-message is-error" role="alert">{error}</p>}
         {added && <p className="form-message" role="status">{added}</p>}
-        <button className="primary-button add-button" type="submit" disabled={saving}>
+        <button className="primary-button glass-cta springy add-button" type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Add medication'}
         </button>
       </form>
@@ -470,7 +497,7 @@ function MedicationCard({
   }
 
   return (
-    <li className="medication-card">
+    <li className="medication-card glass pop-in">
       <div className="medication-card-content">
         <div className="medication-copy">
           <h3>{medication.name}</h3>
@@ -478,9 +505,9 @@ function MedicationCard({
           <p className={`course-status${info.status === 'completed' ? ' is-complete' : ''}`}>{status}</p>
         </div>
         <div className="medication-actions">
-          <button className="text-button" type="button" onClick={() => void hearName()}>Hear it</button>
+          <button className="text-button springy" type="button" onClick={() => void hearName()}>Hear it</button>
           <button
-            className="text-button"
+            className="text-button springy"
             type="button"
             onClick={() => {
               const nextEditing = !editing
@@ -494,11 +521,11 @@ function MedicationCard({
           {confirming ? (
             <div className="delete-confirm" aria-label={`Delete ${medication.name}?`}>
               <span>Delete?</span>
-              <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
-              <button className="danger-text" type="button" onClick={onDelete}>Confirm</button>
+              <button className="springy" type="button" onClick={() => setConfirming(false)}>Cancel</button>
+              <button className="danger-text springy" type="button" onClick={onDelete}>Confirm</button>
             </div>
           ) : (
-            <button className="text-button delete-button" type="button" onClick={() => setConfirming(true)}>
+            <button className="text-button springy delete-button" type="button" onClick={() => setConfirming(true)}>
               Delete
             </button>
           )}
@@ -516,7 +543,7 @@ function MedicationCard({
                 onChange={(event) => setSay(event.target.value)}
                 placeholder="Leave blank to use the built-in pronunciation"
               />
-              <button className="secondary-button hear-button" type="submit" disabled={saving}>
+              <button className="secondary-button glass-chip springy hear-button" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
@@ -541,7 +568,7 @@ function MedicationList({ medications }: { medications: Medication[] }) {
         {medications.length > 0 && <span className="count-label">{medications.length}</span>}
       </div>
       {medications.length === 0 ? (
-        <div className="empty-state">
+        <div className="empty-state glass">
           <p>No medications yet.</p>
           <span>Add a medication above to create your first reminder.</span>
         </div>
@@ -630,7 +657,7 @@ function HistoryPage({ logs }: { logs: DoseLog[] }) {
       ) : (
         <div className="history-groups">
           {groups.map(([key, dayLogs]) => (
-            <section className="history-group" key={key} aria-label={dateLabel(dayLogs[0].scheduledAt)}>
+            <section className="history-group glass" key={key} aria-label={dateLabel(dayLogs[0].scheduledAt)}>
               <h3>{dateLabel(dayLogs[0].scheduledAt)}</h3>
               <ul>
                 {dayLogs.map((log) => (
@@ -747,7 +774,7 @@ function VoiceLab() {
   }
 
   return (
-    <section className="panel settings-section voice-lab" aria-labelledby="voice-lab-heading">
+    <section className="panel settings-section glass voice-lab" aria-labelledby="voice-lab-heading">
       <div className="panel-heading">
         <h3 id="voice-lab-heading">Voice lab</h3>
         <p>Choose a browser voice, adjust its pace, and check medicine names.</p>
@@ -797,7 +824,7 @@ function VoiceLab() {
             onChange={(event) => setSample(event.target.value)}
           />
           <button
-            className="secondary-button hear-button"
+            className="secondary-button glass-chip springy hear-button"
             type="button"
             onClick={() => void play(sample)}
             disabled={playing || !sample.trim()}
@@ -820,7 +847,7 @@ function VoiceLab() {
             </div>
             <div className="voice-test-actions">
               <button
-                className="text-button"
+                className="text-button springy"
                 type="button"
                 onClick={() => void play('', medicine)}
                 disabled={playing}
@@ -829,7 +856,7 @@ function VoiceLab() {
                 Play
               </button>
               <button
-                className="text-button"
+                className="text-button springy"
                 type="button"
                 onClick={() => void copyEntry(medicine)}
                 aria-label={`Copy entry for ${medicine.name}`}
@@ -905,7 +932,7 @@ function SettingsPage({
         </div>
       </div>
 
-      <section className="panel settings-section" aria-labelledby="routine-heading">
+      <section className="panel settings-section glass" aria-labelledby="routine-heading">
         <div className="panel-heading">
           <h3 id="routine-heading">Your day</h3>
           <p>Used to space out reminders for four or more doses.</p>
@@ -922,16 +949,16 @@ function SettingsPage({
         </div>
       </section>
 
-      <section className="panel settings-section" aria-labelledby="backup-heading">
+      <section className="panel settings-section glass" aria-labelledby="backup-heading">
         <div className="panel-heading">
           <h3 id="backup-heading">Your data</h3>
           <p>Medications and history stay on this device unless you export them.</p>
         </div>
         <div className="backup-actions">
-          <button className="secondary-button" type="button" onClick={() => void downloadBackup()}>
+          <button className="secondary-button glass-chip springy" type="button" onClick={() => void downloadBackup()}>
             Export backup
           </button>
-          <button className="secondary-button" type="button" onClick={() => fileInput.current?.click()}>
+          <button className="secondary-button glass-chip springy" type="button" onClick={() => fileInput.current?.click()}>
             Import backup
           </button>
           <input
@@ -950,7 +977,7 @@ function SettingsPage({
 
       <VoiceLab />
 
-      <section className="panel honest-limit" aria-labelledby="limit-heading">
+      <section className="panel honest-limit glass" aria-labelledby="limit-heading">
         <h3 id="limit-heading">About web reminders</h3>
         <p>
           A web app can only ring while this page or its installed app is running. Phones may suspend a closed
@@ -966,8 +993,10 @@ function SettingsPage({
 }
 
 function CallScreen({ ringing }: { ringing: NonNullable<ReturnType<typeof getState>['ringing']> }) {
+  const callRef = useRef<HTMLDivElement | null>(null)
   const takenRef = useRef<HTMLButtonElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
+  useLiquidGlass(callRef)
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -1004,18 +1033,18 @@ function CallScreen({ ringing }: { ringing: NonNullable<ReturnType<typeof getSta
 
   return (
     <div className="call-overlay" role="alertdialog" aria-modal="true" aria-labelledby="call-title" aria-describedby="call-subtitle">
-      <div className="call-content">
-        <div className="call-bell"><BellIcon /></div>
+      <div ref={callRef} className="call-content glass">
+        <div className="call-bell ring-wiggle"><BellIcon /></div>
         <p id="call-subtitle" className="call-kicker">Medication reminder</p>
         <h2 id="call-title">Time to take <span>{ringing.names}</span></h2>
         <div className="call-actions">
-          <button ref={takenRef} className="call-taken" type="button" onClick={() => void takeDose()}>
+          <button ref={takenRef} className="call-taken springy" type="button" onClick={() => void takeDose()}>
             Taken
           </button>
-          <button className="call-snooze" type="button" onClick={() => void snoozeDose()}>
+          <button className="call-snooze springy" type="button" onClick={() => void snoozeDose()}>
             Snooze 10 min
           </button>
-          <button className="call-skip" type="button" onClick={() => void skipDose()}>
+          <button className="call-skip springy" type="button" onClick={() => void skipDose()}>
             Skip this dose
           </button>
         </div>
@@ -1103,8 +1132,12 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Header theme={state.theme} onThemeChange={(theme) => void updateTheme(theme)} />
-      <Navigation active={state.tab} onChange={setTab} />
+      <Header
+        active={state.tab}
+        onChange={setTab}
+        theme={state.theme}
+        onThemeChange={(theme) => void updateTheme(theme)}
+      />
       <main className="app-main">
         {startupError && <p className="startup-error" role="alert">{startupError}</p>}
         {appError && <p className="startup-error" role="alert">{appError}</p>}
