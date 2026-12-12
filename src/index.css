@@ -253,6 +253,7 @@ h4 {
   z-index: 20;
   inset: auto auto max(0.75rem, env(safe-area-inset-bottom)) 50%;
   width: min(94vw, 40rem);
+  --glass-wash: color-mix(in srgb, var(--solid-surface) 94%, transparent);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
@@ -310,6 +311,30 @@ h4 {
 
 .nav-check:empty {
   display: none;
+}
+
+@media (max-width: 59.999rem) {
+  .primary-nav {
+    padding: 0.125rem;
+  }
+
+  .nav-tab {
+    gap: 0;
+    padding: 0;
+    line-height: 1.15;
+  }
+
+  .nav-tab svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .nav-check {
+    position: absolute;
+    top: 0.125rem;
+    right: 0.25rem;
+    line-height: 1;
+  }
 }
 
 .app-main {

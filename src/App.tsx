@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { exportAll, getKv, importAll, setKv } from './db'
 import { useLiquidGlass } from './lib/useLiquidGlass'
 import {
@@ -109,7 +110,16 @@ function Header({
 
 function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
   const navRef = useRef<HTMLElement | null>(null)
+  const [desktopLayout, setDesktopLayout] = useState(() =>
+    window.matchMedia('(min-width: 60rem)').matches,
+  )
   useLiquidGlass(navRef)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 60rem)')
+    const updateLayout = () => setDesktopLayout(media.matches)
+    media.addEventListener('change', updateLayout)
+    return () => media.removeEventListener('change', updateLayout)
+  }, [])
   const tabs: Array<{ id: Tab; label: string; icon: string }> = [
     { id: 'medications', label: 'Medications', icon: 'M12 3v18M3 12h18' },
     { id: 'history', label: 'History', icon: 'M3 12a9 9 0 1 0 2.64-6.36M3 4v5h5m4-1v5l3 2' },
@@ -117,7 +127,7 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
   ]
   const activeIndex = tabs.findIndex((tab) => tab.id === active)
 
-  return (
+  const navigation = (
     <nav ref={navRef} className="primary-nav glass" aria-label="Main navigation">
       <span
         className="nav-indicator"
@@ -143,6 +153,7 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
       ))}
     </nav>
   )
+  return desktopLayout ? navigation : createPortal(navigation, document.body)
 }
 
 function currentNotificationPermission(): NotificationPermission | 'unsupported' {
