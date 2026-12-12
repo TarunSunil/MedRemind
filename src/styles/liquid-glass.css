@@ -6,18 +6,20 @@
  *
  * The app sets data-theme="light|dark" on <html>; with no attribute, the system theme is used.
  * Other <html> attributes used here:
- *   data-text="lg|xl|xxl"      text size (default lg = 20px root)
+ *   data-text="md|lg|xl|xxl"   text size (default md = 16px root)
  *   data-motion="reduced"      turns bouncy animation off
  *   data-glass="simple"        solid surfaces, no transparency or blur
  */
 
 /* ---------- size, type and motion tokens ---------- */
-html { font-size: 125%; -webkit-text-size-adjust: 100%; }
+html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+html[data-text='md'] { font-size: 100%; }
+html[data-text='lg'] { font-size: 125%; }
 html[data-text='xl'] { font-size: 150%; }
 html[data-text='xxl'] { font-size: 175%; }
 
 :root {
-  --fs-body: 1rem;      /* 20px at the default size: nothing in the app goes below this */
+  --fs-body: 1rem;
   --fs-label: 1.05rem;
   --fs-h2: 1.5rem;
   --fs-h1: 2rem;
@@ -132,11 +134,21 @@ button, input, select, textarea { font: inherit; color: inherit; min-height: var
   box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-rim-top), inset 0 0 0 1px var(--glass-rim-hairline), inset 0 -1px 0 var(--glass-rim-bottom);
   backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
-.glass-sheet { --glass-wash: rgba(255, 255, 255, 0.82); border-radius: var(--glass-radius-lg); }
-html[data-theme='dark'] .glass-sheet { --glass-wash: rgba(10, 20, 18, 0.84); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .glass-sheet { --glass-wash: rgba(10, 20, 18, 0.84); } }
+.glass-sheet {
+  --glass-wash: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--solid-surface) 35%, var(--page-bg) 65%) 88%,
+    transparent
+  );
+  --glass-rim-top: rgba(255, 255, 255, 0.35);
+  border-radius: var(--glass-radius-lg);
+}
 dialog.glass-sheet { padding: 0; max-width: min(36rem, calc(100vw - 2rem)); width: 100%; }
-dialog.glass-sheet::backdrop { background: var(--glass-scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+dialog.glass-sheet::backdrop {
+  background: color-mix(in srgb, var(--glass-scrim) 58%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
 
 /* chips, pills, tab buttons: CSS-only tier (no refraction, they appear in bulk) */
 .glass-chip {

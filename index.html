@@ -14,12 +14,13 @@
       try {
         root.dataset.theme = localStorage.getItem('theme') || 'system'
         const textSize = localStorage.getItem('textSize')
-        root.dataset.text = textSize === 'xl' || textSize === 'xxl' ? textSize : 'lg'
+        root.dataset.text =
+          textSize === 'lg' || textSize === 'xl' || textSize === 'xxl' ? textSize : 'md'
         if (localStorage.getItem('motion') === 'reduced') root.dataset.motion = 'reduced'
         if (localStorage.getItem('glass') === 'simple') root.dataset.glass = 'simple'
       } catch {
         root.dataset.theme = 'system'
-        root.dataset.text = 'lg'
+        root.dataset.text = 'md'
       }
     </script>
     <title>MedReminder</title>

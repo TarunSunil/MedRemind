@@ -1,6 +1,6 @@
 import { getKv, setKv } from '../db'
 
-export type TextSize = 'lg' | 'xl' | 'xxl'
+export type TextSize = 'md' | 'lg' | 'xl' | 'xxl'
 export type MotionSetting = 'normal' | 'reduced'
 export type GlassSetting = 'standard' | 'simple'
 
@@ -21,13 +21,13 @@ export type DisplayRoot = {
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
-  textSize: 'lg',
+  textSize: 'md',
   motion: 'normal',
   glass: 'standard',
 }
 
 const isTextSize = (value: unknown): value is TextSize =>
-  value === 'lg' || value === 'xl' || value === 'xxl'
+  value === 'md' || value === 'lg' || value === 'xl' || value === 'xxl'
 
 const isMotionSetting = (value: unknown): value is MotionSetting =>
   value === 'normal' || value === 'reduced'

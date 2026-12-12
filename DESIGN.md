@@ -19,7 +19,7 @@ Use the supplied MedReminder screens as the visual authority: a quiet clinical g
 | Accent soft | `#D9EFEA` | `#17342E` |
 | Call surface | `#101820` | `#101820` |
 
-Use system sans-serif fonts. Controls and cards use a 12–15px radius, clear borders, and 44px minimum touch targets. Keyboard focus remains visible.
+Use system sans-serif fonts with a normal 16px default. Settings offer Normal, Large, Larger, and Largest text sizes, and the saved user preference controls the scale. Controls and cards use a 12–15px radius, clear borders, and 44px minimum touch targets. Keyboard focus remains visible.
 
 ## Layout and interaction
 

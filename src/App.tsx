@@ -1072,6 +1072,7 @@ function DisplaySettingsSection() {
   }
 
   const textSizes: Array<{ value: TextSize; label: string }> = [
+    { value: 'md', label: 'Normal' },
     { value: 'lg', label: 'Large' },
     { value: 'xl', label: 'Larger' },
     { value: 'xxl', label: 'Largest' },

@@ -47,6 +47,16 @@ describe('display settings persistence', () => {
     expect(getKv).toHaveBeenCalledWith('glass')
   })
 
+  it('defaults to normal text size when no size preference is saved', async () => {
+    vi.mocked(getKv).mockImplementation(async <T>() => undefined as T | undefined)
+    const root: DisplayRoot = { dataset: {} }
+
+    const result = await loadDisplaySettings(storage, root)
+
+    expect(result.settings.textSize).toBe('md')
+    expect(root.dataset.text).toBe('md')
+  })
+
   it('persists a changed preference to IndexedDB and localStorage without resetting others', async () => {
     const root: DisplayRoot = {
       dataset: { text: 'lg', motion: 'reduced', glass: 'simple' },
