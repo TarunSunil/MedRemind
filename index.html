@@ -10,10 +10,16 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" sizes="any" />
     <link rel="apple-touch-icon" href="./apple-touch-icon-180x180.png" />
     <script>
+      const root = document.documentElement
       try {
-        document.documentElement.dataset.theme = localStorage.getItem('theme') || 'system'
+        root.dataset.theme = localStorage.getItem('theme') || 'system'
+        const textSize = localStorage.getItem('textSize')
+        root.dataset.text = textSize === 'xl' || textSize === 'xxl' ? textSize : 'lg'
+        if (localStorage.getItem('motion') === 'reduced') root.dataset.motion = 'reduced'
+        if (localStorage.getItem('glass') === 'simple') root.dataset.glass = 'simple'
       } catch {
-        document.documentElement.dataset.theme = 'system'
+        root.dataset.theme = 'system'
+        root.dataset.text = 'lg'
       }
     </script>
     <title>MedReminder</title>
