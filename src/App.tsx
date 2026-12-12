@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -35,6 +36,7 @@ import {
   type DisplaySettings,
   type TextSize,
 } from './lib/displaySettings'
+import { shouldShowSetup, type SetupNotificationState } from './lib/setup'
 import { availableVoices, getVoiceSource } from './lib/voice'
 import {
   addMedication,
@@ -143,13 +145,47 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
   )
 }
 
-function SetupCard() {
-  const [permission, setPermission] = useState(
-    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
-  )
-  const [soundEnabled, setSoundEnabled] = useState(false)
+function currentNotificationPermission(): NotificationPermission | 'unsupported' {
+  return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+}
+
+function wasSetupDismissedThisSession() {
+  try {
+    return window.sessionStorage.getItem('setupLater') === 'true'
+  } catch {
+    return false
+  }
+}
+
+function SetupDialog({
+  open,
+  setupDone,
+  permission,
+  soundTested,
+  continueWithoutNotifications,
+  onRequestPermission,
+  onTestSound,
+  onContinueWithoutNotifications,
+  onComplete,
+  onLater,
+}: {
+  open: boolean
+  setupDone: boolean
+  permission: NotificationPermission | 'unsupported'
+  soundTested: boolean
+  continueWithoutNotifications: boolean
+  onRequestPermission: () => Promise<NotificationPermission | 'unsupported'>
+  onTestSound: () => Promise<void>
+  onContinueWithoutNotifications: () => Promise<void>
+  onComplete: () => void
+  onLater: () => void
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const firstActionRef = useRef<HTMLButtonElement>(null)
   const [keepOn, setKeepOn] = useState(false)
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  useLiquidGlass(dialogRef)
 
   useEffect(() => {
     let active = true
@@ -161,24 +197,66 @@ function SetupCard() {
     }
   }, [])
 
-  async function enableNotifications() {
-    if (!('Notification' in window)) {
-      setPermission('unsupported')
-      setMessage('This browser does not support web notifications.')
-      return
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!open || !dialog) return
+    if (!dialog.open) dialog.showModal()
+    firstActionRef.current?.focus()
+    return () => {
+      if (dialog.open) dialog.close()
     }
+  }, [open])
+
+  useEffect(() => {
+    const notificationState: SetupNotificationState = continueWithoutNotifications
+      ? 'continued'
+      : permission
+    if (!open || setupDone || shouldShowSetup({ setupDone: false, notif: notificationState, soundTested })) return
+    const timeout = window.setTimeout(onComplete, 1_500)
+    return () => window.clearTimeout(timeout)
+  }, [continueWithoutNotifications, onComplete, open, permission, setupDone, soundTested])
+
+  const notificationState: SetupNotificationState = continueWithoutNotifications
+    ? 'continued'
+    : permission
+  const allSet =
+    open &&
+    !setupDone &&
+    !shouldShowSetup({ setupDone: false, notif: notificationState, soundTested })
+
+  async function enableNotifications() {
+    setBusy(true)
     try {
-      const result = await Notification.requestPermission()
-      setPermission(result)
-      setMessage(
-        result === 'granted'
-          ? 'Notifications are enabled.'
-          : result === 'denied'
-            ? 'Notifications are blocked. Change this in your browser or device settings.'
-            : 'Notifications were not enabled.',
-      )
+      const result = await onRequestPermission()
+      setMessage(result === 'granted' ? 'Notifications are enabled.' : '')
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : 'Could not request notification permission.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runSoundTest() {
+    setBusy(true)
+    try {
+      await onTestSound()
+      setMessage('Test call scheduled. Keep MedReminder open for the alert in 10 seconds.')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not schedule a test call.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function chooseContinueWithoutNotifications() {
+    setBusy(true)
+    try {
+      await onContinueWithoutNotifications()
+      setMessage('Continuing without notifications. Complete the sound test to finish setup.')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not save this setup choice.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -192,68 +270,107 @@ function SetupCard() {
     }
   }
 
-  async function scheduleTest() {
-    try {
-      await testCall()
-      setMessage('Test call scheduled. Keep MedReminder open for the alert in 10 seconds.')
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : 'Could not schedule a test call.')
-    }
-  }
-
   return (
-    <section className="panel setup-card glass" aria-labelledby="setup-heading">
+    <dialog
+      ref={dialogRef}
+      className="glass glass-sheet setup-dialog"
+      aria-labelledby="setup-heading"
+      onCancel={(event) => {
+        event.preventDefault()
+        onLater()
+      }}
+    >
       <div className="panel-heading">
-        <h2 id="setup-heading">One-time setup for reliable call alerts</h2>
+        <h2 id="setup-heading">One-time setup</h2>
+        <p>Set up alerts and sound for your medication reminders.</p>
       </div>
-      <div className="setup-actions">
-        <button className="setup-action springy" type="button" onClick={() => void enableNotifications()}>
-          <span className={`setup-number${permission === 'granted' ? ' is-done' : ''}`} aria-hidden="true">
-            {permission === 'granted' ? '✓' : '1'}
+      <ol className="setup-actions">
+        <li className="setup-step">
+          <span className={`setup-number${permission === 'granted' || continueWithoutNotifications ? ' is-done' : ''}`} aria-hidden="true">
+            {permission === 'granted' || continueWithoutNotifications ? '✓' : '1'}
           </span>
-          <span>{permission === 'granted' ? 'Notifications enabled' : 'Enable notifications'}</span>
-        </button>
-        <button
-          className="setup-action springy"
-          type="button"
-          onClick={() => {
-            unlockAlerts()
-            setSoundEnabled(true)
-            setMessage('Sound and voice are ready on this device.')
-          }}
-        >
-          <span className={`setup-number${soundEnabled ? ' is-done' : ''}`} aria-hidden="true">
-            {soundEnabled ? '✓' : '2'}
+          <div className="setup-step-content">
+            <h3>Allow notifications</h3>
+            {permission === 'unsupported' ? (
+              <p>This browser does not support notifications. You can continue without them.</p>
+            ) : permission === 'granted' ? (
+              <p>Notifications are enabled.</p>
+            ) : continueWithoutNotifications ? (
+              <p>Continuing without notifications.</p>
+            ) : permission === 'denied' ? (
+              <>
+                <p role="alert">To re-enable notifications: browser Settings → Site settings → Notifications.</p>
+                <button
+                  ref={firstActionRef}
+                  className="secondary-button glass-chip springy"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void chooseContinueWithoutNotifications()}
+                >
+                  Continue without notifications
+                </button>
+              </>
+            ) : (
+              <button
+                ref={firstActionRef}
+                className="secondary-button glass-chip springy"
+                type="button"
+                disabled={busy}
+                onClick={() => void enableNotifications()}
+              >
+                Allow notifications
+              </button>
+            )}
+          </div>
+        </li>
+        <li className="setup-step">
+          <span className={`setup-number${soundTested ? ' is-done' : ''}`} aria-hidden="true">
+            {soundTested ? '✓' : '2'}
           </span>
-          <span>{soundEnabled ? 'Sound and voice enabled' : 'Enable sound and voice'}</span>
-        </button>
-        <label className="setup-action setup-toggle">
+          <div className="setup-step-content">
+            <h3>Test sound and voice</h3>
+            <p>{soundTested ? 'Sound test completed.' : 'A test call will ring in 10 seconds.'}</p>
+            <button
+              ref={
+                permission === 'unsupported' || permission === 'granted' || continueWithoutNotifications
+                  ? firstActionRef
+                  : undefined
+              }
+              className="secondary-button glass-chip springy"
+              type="button"
+              disabled={busy || allSet}
+              onClick={() => void runSoundTest()}
+            >
+              {soundTested ? 'Test again' : 'Test sound and voice'}
+            </button>
+          </div>
+        </li>
+        <li className="setup-step">
           <span className={`setup-number${keepOn ? ' is-done' : ''}`} aria-hidden="true">
             {keepOn ? '✓' : '3'}
           </span>
-          <span>Keep screen on</span>
-          <input
-            type="checkbox"
-            checked={keepOn}
-            onChange={(event) => void toggleKeepOn(event.target.checked)}
-            aria-label="Keep screen on while MedReminder is open"
-          />
-          <span className="switch" aria-hidden="true" />
-        </label>
-      </div>
-      <p className="setup-tip">
-        Use Add to Home screen to install. Xiaomi, Oppo, Vivo, Realme, and Samsung may also need Autostart.
-      </p>
-      <button className="text-button springy test-call-button" type="button" onClick={() => void scheduleTest()}>
-        Test call in 10 seconds
-      </button>
+          <label className="setup-toggle">
+            <span className="setup-step-content">
+              <strong>Keep screen on while open</strong>
+              <span>Recommended while using MedReminder.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={keepOn}
+              onChange={(event) => void toggleKeepOn(event.target.checked)}
+              aria-label="Keep screen on while MedReminder is open"
+            />
+            <span className="switch" aria-hidden="true" />
+          </label>
+        </li>
+      </ol>
+      <p className="setup-tip">To install the app, open the Chrome menu and choose Install app.</p>
+      {allSet && <p className="inline-message" role="status">All set ✓</p>}
       {message && <p className="inline-message" role="status">{message}</p>}
-      {permission === 'denied' && (
-        <p className="inline-warning">
-          Your browser blocked notifications. Re-enable them in site permissions to receive banner alerts.
-        </p>
-      )}
-    </section>
+      <div className="setup-dialog-actions">
+        <button className="text-button springy" type="button" onClick={onLater}>Later</button>
+      </div>
+    </dialog>
   )
 }
 
@@ -614,15 +731,23 @@ function MedicationsPage({
   medications,
   wakeTime,
   sleepTime,
+  showAlertsOff,
+  onFixAlerts,
 }: {
   medications: Medication[]
   wakeTime: string
   sleepTime: string
+  showAlertsOff: boolean
+  onFixAlerts: () => void
 }) {
   return (
     <div className="medications-layout">
       <div className="medications-entry">
-        <SetupCard />
+        {showAlertsOff && (
+          <button className="alerts-off-banner springy" type="button" onClick={onFixAlerts}>
+            Alerts are off, tap to fix
+          </button>
+        )}
         <AddMedicationForm wakeTime={wakeTime} sleepTime={sleepTime} />
       </div>
       <MedicationList medications={medications} />
@@ -1003,12 +1128,14 @@ function SettingsPage({
   onWakeChange,
   onSleepChange,
   storageProtected,
+  onOpenSetup,
 }: {
   wakeTime: string
   sleepTime: string
   onWakeChange: (value: string) => void
   onSleepChange: (value: string) => void
   storageProtected: boolean | null
+  onOpenSetup: () => void
 }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -1057,6 +1184,16 @@ function SettingsPage({
       </div>
 
       <DisplaySettingsSection />
+
+      <section className="panel settings-section glass" aria-labelledby="setup-permissions-heading">
+        <div className="panel-heading">
+          <h3 id="setup-permissions-heading">Setup and permissions</h3>
+          <p>Review alerts, sound, and screen settings at any time.</p>
+        </div>
+        <button className="secondary-button glass-chip springy" type="button" onClick={onOpenSetup}>
+          Setup and permissions
+        </button>
+      </section>
 
       <section className="panel settings-section glass" aria-labelledby="routine-heading">
         <div className="panel-heading">
@@ -1186,12 +1323,61 @@ function App() {
   const [storageProtected, setStorageProtected] = useState<boolean | null>(null)
   const [startupError, setStartupError] = useState('')
   const [appError, setAppError] = useState('')
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [setupDone, setSetupDone] = useState(false)
+  const [soundTested, setSoundTested] = useState(false)
+  const [continueWithoutNotifications, setContinueWithoutNotifications] = useState(false)
+  const [notificationPermission, setNotificationPermission] = useState(currentNotificationPermission)
+  const [notificationsWereGranted, setNotificationsWereGranted] = useState(false)
 
   useEffect(() => {
     let active = true
     let engineStarted = false
     async function start() {
       try {
+        const [
+          savedSetupDone,
+          savedSoundTested,
+          savedContinueWithoutNotifications,
+          savedNotificationsWereGranted,
+        ] = await Promise.all([
+          getKv<boolean>('setupDone'),
+          getKv<boolean>('soundTested'),
+          getKv<boolean>('continueWithoutNotifications'),
+          getKv<boolean>('notificationsWereGranted'),
+        ])
+        if (!active) return
+        const permission = currentNotificationPermission()
+        const continued = savedContinueWithoutNotifications === true
+        const notificationState: SetupNotificationState = continued ? 'continued' : permission
+        const alreadyComplete = !shouldShowSetup({
+          setupDone: savedSetupDone === true,
+          notif: notificationState,
+          soundTested: savedSoundTested === true,
+        })
+        if (alreadyComplete && savedSetupDone !== true) await setKv('setupDone', true)
+        const hadGrantedNotifications =
+          savedNotificationsWereGranted === true || permission === 'granted'
+        if (permission === 'granted' && savedNotificationsWereGranted !== true) {
+          await setKv('notificationsWereGranted', true)
+        }
+        if (!active) return
+        setSetupDone(alreadyComplete)
+        setSoundTested(savedSoundTested === true)
+        setContinueWithoutNotifications(continued)
+        setNotificationPermission(permission)
+        setNotificationsWereGranted(hadGrantedNotifications)
+        if (
+          !alreadyComplete &&
+          !wasSetupDismissedThisSession() &&
+          shouldShowSetup({
+            setupDone: savedSetupDone === true,
+            notif: notificationState,
+            soundTested: savedSoundTested === true,
+          })
+        ) {
+          setSetupOpen(true)
+        }
         await loadStore()
         const [savedWake, savedSleep] = await Promise.all([
           getKv<string>('wakeTime'),
@@ -1224,6 +1410,79 @@ function App() {
       window.removeEventListener('medreminder:backup-imported', onBackupImported)
       if (engineStarted) void stopAlarmEngine()
     }
+  }, [])
+
+  useEffect(() => {
+    function refreshPermission() {
+      const permission = currentNotificationPermission()
+      setNotificationPermission(permission)
+      if (permission === 'granted') {
+        setNotificationsWereGranted(true)
+        void setKv('notificationsWereGranted', true).catch((reason: unknown) => {
+          setAppError(reason instanceof Error ? reason.message : 'Could not save notification permission.')
+        })
+      }
+    }
+    window.addEventListener('focus', refreshPermission)
+    document.addEventListener('visibilitychange', refreshPermission)
+    return () => {
+      window.removeEventListener('focus', refreshPermission)
+      document.removeEventListener('visibilitychange', refreshPermission)
+    }
+  }, [])
+
+  const requestNotifications = useCallback(async () => {
+    if (!('Notification' in window)) {
+      setNotificationPermission('unsupported')
+      return 'unsupported'
+    }
+    const permission = await Notification.requestPermission()
+    setNotificationPermission(permission)
+    if (permission === 'granted') {
+      await setKv('notificationsWereGranted', true)
+      setNotificationsWereGranted(true)
+      if (continueWithoutNotifications) {
+        await setKv('continueWithoutNotifications', false)
+        setContinueWithoutNotifications(false)
+      }
+    }
+    return permission
+  }, [continueWithoutNotifications])
+
+  const runSetupSoundTest = useCallback(async () => {
+    unlockAlerts()
+    await testCall()
+    await setKv('soundTested', true)
+    setSoundTested(true)
+  }, [])
+
+  const chooseContinueWithoutNotifications = useCallback(async () => {
+    await setKv('continueWithoutNotifications', true)
+    setContinueWithoutNotifications(true)
+  }, [])
+
+  const completeSetup = useCallback(() => {
+    void setKv('setupDone', true)
+      .then(() => {
+        setSetupDone(true)
+        setSetupOpen(false)
+      })
+      .catch((reason: unknown) => {
+        setAppError(reason instanceof Error ? reason.message : 'Could not save setup completion.')
+      })
+  }, [])
+
+  const dismissSetupForSession = useCallback(() => {
+    try {
+      window.sessionStorage.setItem('setupLater', 'true')
+    } catch (reason) {
+      setAppError(reason instanceof Error ? reason.message : 'Could not remember this setup dismissal.')
+    }
+    setSetupOpen(false)
+  }, [])
+
+  const openSetup = useCallback(() => {
+    setSetupOpen(true)
   }, [])
 
   async function updateRoutine(key: 'wakeTime' | 'sleepTime', value: string) {
@@ -1268,7 +1527,13 @@ function App() {
         {startupError && <p className="startup-error" role="alert">{startupError}</p>}
         {appError && <p className="startup-error" role="alert">{appError}</p>}
         {state.tab === 'medications' && (
-          <MedicationsPage medications={state.meds} wakeTime={wakeTime} sleepTime={sleepTime} />
+          <MedicationsPage
+            medications={state.meds}
+            wakeTime={wakeTime}
+            sleepTime={sleepTime}
+            showAlertsOff={setupDone && notificationsWereGranted && notificationPermission !== 'granted'}
+            onFixAlerts={openSetup}
+          />
         )}
         {state.tab === 'history' && <HistoryPage logs={state.logs} />}
         {state.tab === 'settings' && (
@@ -1278,9 +1543,22 @@ function App() {
             onWakeChange={(value) => void updateRoutine('wakeTime', value)}
             onSleepChange={(value) => void updateRoutine('sleepTime', value)}
             storageProtected={storageProtected}
+            onOpenSetup={openSetup}
           />
         )}
       </main>
+      <SetupDialog
+        open={setupOpen}
+        setupDone={setupDone}
+        permission={notificationPermission}
+        soundTested={soundTested}
+        continueWithoutNotifications={continueWithoutNotifications}
+        onRequestPermission={requestNotifications}
+        onTestSound={runSetupSoundTest}
+        onContinueWithoutNotifications={chooseContinueWithoutNotifications}
+        onComplete={completeSetup}
+        onLater={dismissSetupForSession}
+      />
       {state.ringing && <CallScreen key={`${state.ringing.at}-${state.ringing.startedAt}`} ringing={state.ringing} />}
     </div>
   )
