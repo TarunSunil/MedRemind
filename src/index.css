@@ -411,6 +411,19 @@ button {
   opacity: 1;
 }
 
+.say-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hear-button {
+  min-width: 82px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
 .dose-picker,
 .time-picker {
   min-width: 0;
@@ -557,15 +570,20 @@ button {
 
 .medication-card {
   min-height: 98px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding: 14px;
+}
+
+.medication-card-content {
+  display: grid;
+  gap: 7px;
 }
 
 .medication-copy {
   min-width: 0;
+}
+
+.medication-copy h3 {
+  overflow-wrap: anywhere;
 }
 
 .medication-copy h3 {
@@ -596,6 +614,28 @@ button {
 
 .delete-button {
   flex: 0 0 auto;
+}
+
+.medication-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-left: -8px;
+}
+
+.pronunciation-editor {
+  display: grid;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.medication-feedback {
+  margin: 0;
+  color: var(--accent-text);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
 }
 
 .delete-confirm {
@@ -789,6 +829,125 @@ button {
   background: var(--control);
 }
 
+.setting-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--control);
+}
+
+.voice-settings {
+  display: grid;
+  gap: 16px;
+}
+
+.voice-speed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.voice-speed .field-label {
+  grid-column: 1 / -1;
+}
+
+.voice-speed input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.voice-speed output {
+  min-width: 3.5ch;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.voice-sample {
+  display: grid;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.voice-test-heading {
+  margin-top: 22px;
+}
+
+.voice-test-heading h4 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 0.94rem;
+}
+
+.voice-test-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.voice-test-list {
+  max-height: 390px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  scrollbar-color: var(--muted) var(--bg);
+}
+
+.voice-test-row {
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.voice-test-name {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.voice-test-name strong {
+  font-size: 0.88rem;
+}
+
+.voice-test-name span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.voice-test-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.voice-test-actions .text-button {
+  padding-inline: 5px;
+  font-size: 0.8rem;
+}
+
+.voice-message {
+  margin: 10px 0 0;
+  color: var(--accent-text);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.voice-message.is-error {
+  color: var(--danger);
+}
+
 .backup-actions {
   display: flex;
   flex-wrap: wrap;
@@ -956,6 +1115,11 @@ button {
 
   .panel {
     padding: 20px;
+  }
+
+  .voice-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
   }
 }
 

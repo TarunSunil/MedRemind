@@ -79,6 +79,17 @@ export async function addMedication(input: Omit<Medication, 'id' | 'createdAt'>)
   return medication
 }
 
+export async function updateMedicationSay(id: string, say: string) {
+  const medication = state.meds.find((item) => item.id === id)
+  if (!medication) throw new Error('That medication could not be found.')
+
+  const updated = { ...medication, say: say.trim() || undefined }
+  await putMed(updated)
+  updateState({
+    meds: state.meds.map((item) => (item.id === id ? updated : item)),
+  })
+}
+
 export async function deleteMedication(id: string) {
   await delMed(id)
   updateState({ meds: state.meds.filter((medication) => medication.id !== id) })

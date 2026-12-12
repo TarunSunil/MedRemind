@@ -3,6 +3,8 @@ import { exportAll, getKv, importAll, setKv } from './db'
 import {
   initializeAlarmEngine,
   prepareForMedicationAdd,
+  previewMedication,
+  previewSpeech,
   resetAlarmEngineAfterImport,
   removeMedicationFromAlarms,
   setKeepScreenOn,
@@ -15,7 +17,18 @@ import {
 } from './engine'
 import { assignTimes, to12h } from './lib/times'
 import { dayInfo, todayStr } from './lib/schedule'
-import { addMedication, deleteMedication, getState, loadStore, setTab, setTheme, subscribe } from './store'
+import { drugs } from './lib/drugs'
+import { availableVoices, getVoiceSource } from './lib/voice'
+import {
+  addMedication,
+  deleteMedication,
+  getState,
+  loadStore,
+  setTab,
+  setTheme,
+  subscribe,
+  updateMedicationSay,
+} from './store'
 import type { DoseLog, Medication, Tab, Theme } from './types'
 
 function useAppState() {
@@ -244,11 +257,13 @@ function AddMedicationForm({
   sleepTime: string
 }) {
   const [name, setName] = useState('')
+  const [say, setSay] = useState('')
   const [doseCount, setDoseCount] = useState(3)
   const [times, setTimes] = useState(() => assignTimes(3))
   const [durationDays, setDurationDays] = useState(5)
   const [error, setError] = useState('')
   const [added, setAdded] = useState('')
+  const [sayMessage, setSayMessage] = useState('')
   const [saving, setSaving] = useState(false)
 
   function changeCount(count: number) {
@@ -259,6 +274,16 @@ function AddMedicationForm({
 
   function changeTime(index: number, value: string) {
     setTimes((current) => current.map((time, position) => (position === index ? value : time)).sort())
+  }
+
+  async function hearName() {
+    setSayMessage('Playing pronunciation preview…')
+    try {
+      await previewMedication(name, say)
+      setSayMessage('Preview finished.')
+    } catch (reason) {
+      setSayMessage(reason instanceof Error ? reason.message : 'Could not play this pronunciation.')
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -282,12 +307,15 @@ function AddMedicationForm({
       await prepareForMedicationAdd()
       await addMedication({
         name: cleanName,
+        say: say.trim() || undefined,
         times,
         startDate: todayStr(),
         durationDays,
       })
       setAdded(`${cleanName} added to your reminders.`)
       setName('')
+      setSay('')
+      setSayMessage('')
       setDoseCount(3)
       setTimes(assignTimes(3, wakeTime, sleepTime))
       setDurationDays(5)
@@ -317,6 +345,29 @@ function AddMedicationForm({
           onChange={(event) => setName(event.target.value)}
           required
         />
+
+        <label className="field-label" htmlFor="medication-say">How it sounds (optional)</label>
+        <div className="say-control">
+          <input
+            className="text-input"
+            id="medication-say"
+            type="text"
+            maxLength={120}
+            autoComplete="off"
+            placeholder="e.g. setirizeen"
+            value={say}
+            onChange={(event) => setSay(event.target.value)}
+          />
+          <button
+            className="secondary-button hear-button"
+            type="button"
+            onClick={() => void hearName()}
+            disabled={!name.trim() || saving}
+          >
+            Hear it
+          </button>
+        </div>
+        {sayMessage && <p className="form-message" role="status">{sayMessage}</p>}
 
         <fieldset className="dose-picker">
           <legend className="field-label">Times per day</legend>
@@ -372,8 +423,20 @@ function AddMedicationForm({
   )
 }
 
-function MedicationCard({ medication, onDelete }: { medication: Medication; onDelete: () => void }) {
+function MedicationCard({
+  medication,
+  onDelete,
+  onUpdateSay,
+}: {
+  medication: Medication
+  onDelete: () => void
+  onUpdateSay: (say: string) => Promise<void>
+}) {
   const [confirming, setConfirming] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [say, setSay] = useState(medication.say ?? '')
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
   const info = dayInfo(medication)
   const status =
     info.status === 'upcoming'
@@ -382,24 +445,85 @@ function MedicationCard({ medication, onDelete }: { medication: Medication; onDe
         ? 'Completed'
         : `Day ${info.day} of ${medication.durationDays}`
 
+  async function hearName() {
+    setMessage('Playing pronunciation preview…')
+    try {
+      await previewMedication(medication.name, medication.say)
+      setMessage('Preview finished.')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not play this pronunciation.')
+    }
+  }
+
+  async function savePronunciation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    try {
+      await onUpdateSay(say)
+      setEditing(false)
+      setMessage('Pronunciation saved.')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Could not save this pronunciation.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <li className="medication-card">
-      <div className="medication-copy">
-        <h3>{medication.name}</h3>
-        <p className="medication-times">{medication.times.map(to12h).join(' · ')}</p>
-        <p className={`course-status${info.status === 'completed' ? ' is-complete' : ''}`}>{status}</p>
-      </div>
-      {confirming ? (
-        <div className="delete-confirm" aria-label={`Delete ${medication.name}?`}>
-          <span>Delete?</span>
-          <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
-          <button className="danger-text" type="button" onClick={onDelete}>Confirm</button>
+      <div className="medication-card-content">
+        <div className="medication-copy">
+          <h3>{medication.name}</h3>
+          <p className="medication-times">{medication.times.map(to12h).join(' · ')}</p>
+          <p className={`course-status${info.status === 'completed' ? ' is-complete' : ''}`}>{status}</p>
         </div>
-      ) : (
-        <button className="text-button delete-button" type="button" onClick={() => setConfirming(true)}>
-          Delete
-        </button>
-      )}
+        <div className="medication-actions">
+          <button className="text-button" type="button" onClick={() => void hearName()}>Hear it</button>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => {
+              const nextEditing = !editing
+              if (nextEditing) setSay(medication.say ?? '')
+              setEditing(nextEditing)
+              setMessage('')
+            }}
+          >
+            {editing ? 'Cancel edit' : 'Edit pronunciation'}
+          </button>
+          {confirming ? (
+            <div className="delete-confirm" aria-label={`Delete ${medication.name}?`}>
+              <span>Delete?</span>
+              <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
+              <button className="danger-text" type="button" onClick={onDelete}>Confirm</button>
+            </div>
+          ) : (
+            <button className="text-button delete-button" type="button" onClick={() => setConfirming(true)}>
+              Delete
+            </button>
+          )}
+        </div>
+        {editing && (
+          <form className="pronunciation-editor" onSubmit={(event) => void savePronunciation(event)}>
+            <label className="field-label" htmlFor={`say-${medication.id}`}>How it sounds</label>
+            <div className="say-control">
+              <input
+                className="text-input"
+                id={`say-${medication.id}`}
+                type="text"
+                maxLength={120}
+                value={say}
+                onChange={(event) => setSay(event.target.value)}
+                placeholder="Leave blank to use the built-in pronunciation"
+              />
+              <button className="secondary-button hear-button" type="submit" disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
+        )}
+        {message && <p className="medication-feedback" role="status">{message}</p>}
+      </div>
     </li>
   )
 }
@@ -428,6 +552,7 @@ function MedicationList({ medications }: { medications: Medication[] }) {
               key={medication.id}
               medication={medication}
               onDelete={() => void remove(medication.id)}
+              onUpdateSay={(say) => updateMedicationSay(medication.id, say)}
             />
           ))}
         </ul>
@@ -524,6 +649,199 @@ function HistoryPage({ logs }: { logs: DoseLog[] }) {
           ))}
         </div>
       )}
+    </section>
+  )
+}
+
+function VoiceLab() {
+  const [voices, setVoices] = useState(availableVoices)
+  const [savedVoice, setSavedVoice] = useState('')
+  const [speed, setSpeed] = useState(0.85)
+  const [sample, setSample] = useState('Time to take your medication.')
+  const [playing, setPlaying] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let unsubscribe = () => {}
+    const source = getVoiceSource()
+
+    if (source) {
+      const refreshVoices = () => setVoices(source.getVoices())
+      refreshVoices()
+      unsubscribe = source.subscribe(refreshVoices)
+    }
+
+    void Promise.all([getKv<string>('speechVoice'), getKv<number>('speechRate')])
+      .then(([voice, rate]) => {
+        if (!active) return
+        setSavedVoice(typeof voice === 'string' ? voice : '')
+        setSpeed(
+          typeof rate === 'number' && Number.isFinite(rate)
+            ? Math.min(1.2, Math.max(0.6, rate))
+            : 0.85,
+        )
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setError(reason instanceof Error ? reason.message : 'Could not load saved voice settings.')
+        }
+      })
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
+  async function saveVoice(value: string) {
+    try {
+      await setKv('speechVoice', value || null)
+      setSavedVoice(value)
+      setError('')
+      setMessage(value ? 'Voice preference saved.' : 'Automatic voice selection enabled.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save the selected voice.')
+    }
+  }
+
+  async function saveSpeed(value: number) {
+    try {
+      await setKv('speechRate', value)
+      setSpeed(value)
+      setError('')
+      setMessage('Medicine name speed saved.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save the speech speed.')
+    }
+  }
+
+  async function play(text: string, medicine?: { name: string; say: string }) {
+    setPlaying(true)
+    setError('')
+    setMessage('Playing…')
+    try {
+      if (medicine) await previewMedication(medicine.name, medicine.say)
+      else await previewSpeech(text)
+      setMessage('Playback finished.')
+    } catch (reason) {
+      setMessage('')
+      setError(reason instanceof Error ? reason.message : 'Could not play this speech sample.')
+    } finally {
+      setPlaying(false)
+    }
+  }
+
+  async function copyEntry(medicine: { name: string; say: string }) {
+    const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+    const entry = `{ name: '${escape(medicine.name)}', say: '${escape(medicine.say)}' }`
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard access is unavailable in this browser.')
+      await navigator.clipboard.writeText(entry)
+      setError('')
+      setMessage(`Copied pronunciation entry for ${medicine.name}.`)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not copy this pronunciation entry.')
+    }
+  }
+
+  return (
+    <section className="panel settings-section voice-lab" aria-labelledby="voice-lab-heading">
+      <div className="panel-heading">
+        <h3 id="voice-lab-heading">Voice lab</h3>
+        <p>Choose a browser voice, adjust its pace, and check medicine names.</p>
+      </div>
+
+      <div className="voice-settings">
+        <label className="setting-field" htmlFor="speech-voice">
+          <span>Speech voice</span>
+          <select
+            id="speech-voice"
+            value={savedVoice}
+            onChange={(event) => void saveVoice(event.target.value)}
+          >
+            <option value="">Automatic (recommended)</option>
+            {voices.map((voice, index) => (
+              <option key={`${voice.voiceURI}-${index}`} value={voice.voiceURI || voice.name}>
+                {voice.name} ({voice.lang})
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="voice-speed" htmlFor="voice-speed">
+          <span className="field-label">Medicine name speed</span>
+          <input
+            id="voice-speed"
+            type="range"
+            min="0.6"
+            max="1.2"
+            step="0.05"
+            value={speed}
+            onChange={(event) => void saveSpeed(Number(event.target.value))}
+          />
+          <output htmlFor="voice-speed">{speed.toFixed(2)}×</output>
+        </label>
+      </div>
+
+      <div className="voice-sample">
+        <label className="field-label" htmlFor="voice-sample">Try any text</label>
+        <div className="say-control">
+          <input
+            className="text-input"
+            id="voice-sample"
+            type="text"
+            maxLength={240}
+            value={sample}
+            onChange={(event) => setSample(event.target.value)}
+          />
+          <button
+            className="secondary-button hear-button"
+            type="button"
+            onClick={() => void play(sample)}
+            disabled={playing || !sample.trim()}
+          >
+            Play
+          </button>
+        </div>
+      </div>
+
+      <div className="voice-test-heading">
+        <h4>Medicine pronunciation checks</h4>
+        <p>Each respelling is the fallback spoken by the alarm.</p>
+      </div>
+      <ol className="voice-test-list">
+        {drugs.slice(0, 25).map((medicine) => (
+          <li className="voice-test-row" key={medicine.name}>
+            <div className="voice-test-name">
+              <strong>{medicine.name}</strong>
+              <span>{medicine.say}</span>
+            </div>
+            <div className="voice-test-actions">
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => void play('', medicine)}
+                disabled={playing}
+                aria-label={`Play ${medicine.name}`}
+              >
+                Play
+              </button>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => void copyEntry(medicine)}
+                aria-label={`Copy entry for ${medicine.name}`}
+              >
+                Copy entry
+              </button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {message && <p className="voice-message" role="status">{message}</p>}
+      {error && <p className="voice-message is-error" role="alert">{error}</p>}
     </section>
   )
 }
@@ -629,6 +947,8 @@ function SettingsPage({
           Storage: <strong>{storageProtected === null ? 'Checking…' : storageProtected ? 'Protected' : 'Not protected'}</strong>
         </p>
       </section>
+
+      <VoiceLab />
 
       <section className="panel honest-limit" aria-labelledby="limit-heading">
         <h3 id="limit-heading">About web reminders</h3>

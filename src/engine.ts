@@ -1,5 +1,7 @@
 import { getKv, setKv } from './db'
 import { nextDose } from './lib/schedule'
+import { spokenName } from './lib/pronounce'
+import { pickVoice } from './lib/voice'
 import { getState, recordDose, updateAlarmState } from './store'
 import type { DoseStatus, OneOff, Ringing } from './types'
 
@@ -10,6 +12,7 @@ let tickInterval: number | undefined
 let ringTimeout: number | undefined
 let toneInterval: number | undefined
 let voiceInterval: number | undefined
+let speechRunId = 0
 let vibrationInterval: number | undefined
 let toneIndex = 0
 let ticking = false
@@ -96,12 +99,108 @@ function ringTone() {
   }
 }
 
-function speakReminder() {
+async function getSpeechPreferences() {
+  const [savedVoice, savedRate] = await Promise.all([
+    getKv<string>('speechVoice'),
+    getKv<number>('speechRate'),
+  ])
+  const online = typeof navigator === 'undefined' ? true : navigator.onLine
+  const voice = await pickVoice(savedVoice || undefined, online)
+  const rate =
+    typeof savedRate === 'number' && Number.isFinite(savedRate)
+      ? Math.min(1.2, Math.max(0.6, savedRate))
+      : 0.85
+  return { voice, rate }
+}
+
+export async function previewSpeech(text: string, rate?: number) {
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    throw new Error('Speech playback is not available in this browser.')
+  }
+  if (!text.trim()) throw new Error('Enter some text to hear a preview.')
+
+  const preferences = await getSpeechPreferences()
+  await new Promise<void>((resolve, reject) => {
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.rate = rate ?? preferences.rate
+    if (preferences.voice) utterance.voice = preferences.voice
+    utterance.onend = () => resolve()
+    utterance.onerror = (event) => reject(new Error(`Speech playback failed: ${event.error}.`))
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+  })
+}
+
+export function previewMedication(name: string, say?: string) {
+  return previewSpeech(spokenName(name, say))
+}
+
+async function speakReminder() {
   if (!ringing || !('speechSynthesis' in window)) return
+  const active = ringing
+  const runId = ++speechRunId
   window.speechSynthesis.cancel()
-  window.speechSynthesis.speak(
-    new SpeechSynthesisUtterance(`Time to take ${ringing.names}`),
-  )
+  let preferences: Awaited<ReturnType<typeof getSpeechPreferences>>
+  try {
+    preferences = await getSpeechPreferences()
+  } catch (error) {
+    console.warn('Saved speech preferences could not be loaded.', error)
+    preferences = { voice: undefined, rate: 0.85 }
+  }
+  if (
+    runId !== speechRunId ||
+    ringing?.startedAt !== active.startedAt ||
+    typeof SpeechSynthesisUtterance === 'undefined'
+  ) {
+    return
+  }
+
+  const names = getState().meds
+    .filter((medication) => active.ids.includes(medication.id))
+    .map((medication) => spokenName(medication.name, medication.say))
+  const spokenNames = names.length > 0 ? names : ['your medication']
+  const phrases: Array<{ text: string; rate: number }> = [
+    { text: 'Time to take', rate: 0.95 },
+  ]
+  spokenNames.forEach((name, index) => {
+    if (index > 0) phrases.push({ text: 'and', rate: preferences.rate })
+    phrases.push({ text: name, rate: preferences.rate })
+  })
+
+  let phraseIndex = 0
+  const speakNext = () => {
+    if (
+      runId !== speechRunId ||
+      ringing?.startedAt !== active.startedAt ||
+      phraseIndex >= phrases.length
+    ) {
+      return
+    }
+
+    const phrase = phrases[phraseIndex++]
+    let continued = false
+    const continueAfterPause = () => {
+      if (continued) return
+      continued = true
+      window.setTimeout(speakNext, 180)
+    }
+    try {
+      const utterance = new SpeechSynthesisUtterance(phrase.text)
+      utterance.rate = phrase.rate
+      if (preferences.voice) utterance.voice = preferences.voice
+      utterance.onend = continueAfterPause
+      utterance.onerror = (event) => {
+        console.warn('Medication reminder speech failed.', event.error)
+        continueAfterPause()
+      }
+      window.speechSynthesis.speak(utterance)
+    } catch (error) {
+      console.warn('Medication reminder speech failed.', error)
+      continueAfterPause()
+    }
+  }
+
+  speakNext()
 }
 
 async function requestWakeLock() {
@@ -153,6 +252,7 @@ async function showReminderNotification() {
 }
 
 function stopRingEffects() {
+  speechRunId += 1
   if (ringTimeout !== undefined) window.clearTimeout(ringTimeout)
   if (toneInterval !== undefined) window.clearInterval(toneInterval)
   if (voiceInterval !== undefined) window.clearInterval(voiceInterval)

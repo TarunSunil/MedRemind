@@ -17,24 +17,31 @@ interface MedReminderSchema extends DBSchema {
   }
 }
 
-const database = openDB<MedReminderSchema>('medreminder', 1, {
-  upgrade(db) {
-    db.createObjectStore('meds', { keyPath: 'id' })
-    db.createObjectStore('logs', { keyPath: 'id' }).createIndex('by-time', 'scheduledAt')
-    db.createObjectStore('kv')
-  },
-})
+let database: ReturnType<typeof openDB<MedReminderSchema>> | undefined
 
-export const getMeds = async () => (await database).getAll('meds')
-export const putMed = async (medication: Medication) => (await database).put('meds', medication)
-export const delMed = async (id: string) => (await database).delete('meds', id)
-export const addLog = async (log: DoseLog) => (await database).put('logs', log)
-export const delLog = async (id: string) => (await database).delete('logs', id)
+function getDatabase() {
+  if (!database) {
+    database = openDB<MedReminderSchema>('medreminder', 1, {
+      upgrade(db) {
+        db.createObjectStore('meds', { keyPath: 'id' })
+        db.createObjectStore('logs', { keyPath: 'id' }).createIndex('by-time', 'scheduledAt')
+        db.createObjectStore('kv')
+      },
+    })
+  }
+  return database
+}
+
+export const getMeds = async () => (await getDatabase()).getAll('meds')
+export const putMed = async (medication: Medication) => (await getDatabase()).put('meds', medication)
+export const delMed = async (id: string) => (await getDatabase()).delete('meds', id)
+export const addLog = async (log: DoseLog) => (await getDatabase()).put('logs', log)
+export const delLog = async (id: string) => (await getDatabase()).delete('logs', id)
 export const getLogs = async () =>
-  (await (await database).getAllFromIndex('logs', 'by-time')).reverse()
-export const getKv = async <T,>(key: string) => (await (await database).get('kv', key)) as T | undefined
+  (await (await getDatabase()).getAllFromIndex('logs', 'by-time')).reverse()
+export const getKv = async <T,>(key: string) => (await (await getDatabase()).get('kv', key)) as T | undefined
 export const setKv = async (key: string, value: unknown) =>
-  (await database).put('kv', value, key)
+  (await getDatabase()).put('kv', value, key)
 
 export type BackupData = {
   v: 1
@@ -67,6 +74,8 @@ function isMedication(value: unknown): value is Medication {
     typeof medication.name === 'string' &&
     medication.name.trim().length > 0 &&
     medication.name.length <= 80 &&
+    (medication.say === undefined ||
+      (typeof medication.say === 'string' && medication.say.length <= 120)) &&
     Array.isArray(medication.times) &&
     medication.times.length > 0 &&
     medication.times.length <= 6 &&
@@ -115,7 +124,7 @@ export function validateBackup(value: unknown): BackupData {
 }
 
 export async function exportAll(): Promise<BackupData> {
-  const db = await database
+  const db = await getDatabase()
   const tx = db.transaction(['meds', 'logs', 'kv'], 'readonly')
   const [meds, logs, theme] = await Promise.all([
     tx.objectStore('meds').getAll(),
@@ -133,7 +142,7 @@ export async function exportAll(): Promise<BackupData> {
 
 export async function importAll(input: unknown): Promise<BackupData> {
   const backup = validateBackup(input)
-  const db = await database
+  const db = await getDatabase()
   const tx = db.transaction(['meds', 'logs', 'kv'], 'readwrite')
   await Promise.all([
     tx.objectStore('meds').clear(),
