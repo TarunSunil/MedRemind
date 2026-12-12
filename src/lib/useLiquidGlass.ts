@@ -5,7 +5,28 @@ import { attachLiquidGlass, type GlassConfig } from './liquid-glass';
 export function useLiquidGlass(ref: RefObject<HTMLElement | null>, config?: Partial<GlassConfig>) {
   useEffect(() => {
     const el = ref.current;
-    return el ? attachLiquidGlass(el, config) : undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ref]);
+    if (!el) return;
+
+    let cleanup = attachLiquidGlass(el, config);
+    const refresh = () => {
+      cleanup();
+      cleanup = attachLiquidGlass(el, config);
+    };
+    const observer = new MutationObserver(refresh);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-glass'],
+    });
+    const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
+    const increasedContrast = matchMedia('(prefers-contrast: more)');
+    reducedTransparency.addEventListener('change', refresh);
+    increasedContrast.addEventListener('change', refresh);
+
+    return () => {
+      observer.disconnect();
+      reducedTransparency.removeEventListener('change', refresh);
+      increasedContrast.removeEventListener('change', refresh);
+      cleanup();
+    };
+  }, [ref, config]);
 }

@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type FormEvent,
+} from 'react'
 import { exportAll, getKv, importAll, setKv } from './db'
 import { useLiquidGlass } from './lib/useLiquidGlass'
 import {
@@ -19,6 +27,14 @@ import {
 import { assignTimes, to12h } from './lib/times'
 import { dayInfo, todayStr } from './lib/schedule'
 import { drugs } from './lib/drugs'
+import {
+  DEFAULT_DISPLAY_SETTINGS,
+  loadDisplaySettings,
+  saveDisplaySetting,
+  type DisplaySettingKey,
+  type DisplaySettings,
+  type TextSize,
+} from './lib/displaySettings'
 import { availableVoices, getVoiceSource } from './lib/voice'
 import {
   addMedication,
@@ -97,13 +113,16 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
     { id: 'history', label: 'History', icon: 'M3 12a9 9 0 1 0 2.64-6.36M3 4v5h5m4-1v5l3 2' },
     { id: 'settings', label: 'Settings', icon: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-6v2m0 15v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64' },
   ]
+  const activeIndex = tabs.findIndex((tab) => tab.id === active)
 
   return (
     <nav ref={navRef} className="primary-nav glass" aria-label="Main navigation">
       <span
         className="nav-indicator"
         aria-hidden="true"
-        style={{ transform: `translateX(${tabs.findIndex((tab) => tab.id === active) * 100}%)` }}
+        style={{
+          transform: `translateX(${activeIndex * 100}%) translateX(${activeIndex}rem)`,
+        }}
       />
       {tabs.map((tab) => (
         <button
@@ -452,10 +471,12 @@ function AddMedicationForm({
 
 function MedicationCard({
   medication,
+  index,
   onDelete,
   onUpdateSay,
 }: {
   medication: Medication
+  index: number
   onDelete: () => void
   onUpdateSay: (say: string) => Promise<void>
 }) {
@@ -497,7 +518,7 @@ function MedicationCard({
   }
 
   return (
-    <li className="medication-card glass pop-in">
+    <li className="medication-card glass pop-in" style={{ '--i': index } as CSSProperties}>
       <div className="medication-card-content">
         <div className="medication-copy">
           <h3>{medication.name}</h3>
@@ -574,10 +595,11 @@ function MedicationList({ medications }: { medications: Medication[] }) {
         </div>
       ) : (
         <ul className="medication-list">
-          {medications.map((medication) => (
+          {medications.map((medication, index) => (
             <MedicationCard
               key={medication.id}
               medication={medication}
+              index={index}
               onDelete={() => void remove(medication.id)}
               onUpdateSay={(say) => updateMedicationSay(medication.id, say)}
             />
@@ -656,8 +678,13 @@ function HistoryPage({ logs }: { logs: DoseLog[] }) {
         </div>
       ) : (
         <div className="history-groups">
-          {groups.map(([key, dayLogs]) => (
-            <section className="history-group glass" key={key} aria-label={dateLabel(dayLogs[0].scheduledAt)}>
+          {groups.map(([key, dayLogs], index) => (
+            <section
+              className="history-group glass pop-in"
+              key={key}
+              style={{ '--i': index } as CSSProperties}
+              aria-label={dateLabel(dayLogs[0].scheduledAt)}
+            >
               <h3>{dateLabel(dayLogs[0].scheduledAt)}</h3>
               <ul>
                 {dayLogs.map((log) => (
@@ -873,6 +900,103 @@ function VoiceLab() {
   )
 }
 
+function DisplaySettingsSection() {
+  const [settings, setSettings] = useState<DisplaySettings>(DEFAULT_DISPLAY_SETTINGS)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void loadDisplaySettings(undefined, document.documentElement)
+      .then(({ settings: saved, mirrorError }) => {
+        if (!active) return
+        setSettings(saved)
+        if (mirrorError) setError(`Could not read the display preference mirror: ${mirrorError}`)
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setError(reason instanceof Error ? reason.message : 'Could not load display settings.')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function update<K extends DisplaySettingKey>(key: K, value: DisplaySettings[K]) {
+    try {
+      const mirrorError = await saveDisplaySetting(key, value, undefined, document.documentElement)
+      setSettings((current) => ({ ...current, [key]: value }))
+      setError(mirrorError ?? '')
+      setMessage(mirrorError ? '' : 'Display preference saved.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save display settings.')
+      setMessage('')
+    }
+  }
+
+  const textSizes: Array<{ value: TextSize; label: string }> = [
+    { value: 'lg', label: 'Large' },
+    { value: 'xl', label: 'Larger' },
+    { value: 'xxl', label: 'Largest' },
+  ]
+
+  return (
+    <section className="panel settings-section glass" aria-labelledby="display-heading">
+      <div className="panel-heading">
+        <h3 id="display-heading">Display</h3>
+        <p>Make text and controls easier to see and use.</p>
+      </div>
+
+      <div className="text-size-setting">
+        <p className="field-label" id="text-size-label">Text size</p>
+        <div className="display-size-options" role="group" aria-labelledby="text-size-label">
+          {textSizes.map(({ value, label }) => (
+            <button
+              className={`glass-chip springy${settings.textSize === value ? ' is-on' : ''}`}
+              key={value}
+              type="button"
+              aria-pressed={settings.textSize === value}
+              onClick={() => void update('textSize', value)}
+            >
+              {label}{settings.textSize === value && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <label className="display-toggle">
+        <span className="display-toggle-copy">
+          <strong>Calm motion</strong>
+          <span>Reduce movement and stop the call-screen bell.</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={settings.motion === 'reduced'}
+          onChange={(event) => void update('motion', event.target.checked ? 'reduced' : 'normal')}
+        />
+        <span className="switch" aria-hidden="true" />
+      </label>
+
+      <label className="display-toggle">
+        <span className="display-toggle-copy">
+          <strong>Simple look</strong>
+          <span>Use solid surfaces instead of transparency and blur.</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={settings.glass === 'simple'}
+          onChange={(event) => void update('glass', event.target.checked ? 'simple' : 'standard')}
+        />
+        <span className="switch" aria-hidden="true" />
+      </label>
+
+      {message && <p className="settings-message" role="status">{message}</p>}
+      {error && <p className="settings-message is-error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
 function SettingsPage({
   wakeTime,
   sleepTime,
@@ -931,6 +1055,8 @@ function SettingsPage({
           <p>Make reminders fit your day and keep your data safe.</p>
         </div>
       </div>
+
+      <DisplaySettingsSection />
 
       <section className="panel settings-section glass" aria-labelledby="routine-heading">
         <div className="panel-heading">
