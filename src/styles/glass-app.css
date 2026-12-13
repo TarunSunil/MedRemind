@@ -84,7 +84,7 @@ html[data-glass='simple'] .glass-surface { background: var(--solid) !important; 
 html[data-glass='simple'] .glass-surface__sheen, html[data-glass='simple'] .glass-surface__rim { display: none; }
 /* scroll edge: content dissolves before it reaches the floating bar, so labels never sit on ghost text */
 .scroll-edge { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: 9.5rem; pointer-events: none;
-  background: linear-gradient(to top, color-mix(in srgb, var(--page-bg) 88%, transparent), transparent);
+  background: linear-gradient(to top, var(--page-bg) 0%, var(--page-bg) 34%, color-mix(in srgb, var(--page-bg) 88%, transparent) 68%, transparent 100%);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   -webkit-mask-image: linear-gradient(to top, #000 35%, transparent); mask-image: linear-gradient(to top, #000 35%, transparent); }
 html[data-glass='simple'] .scroll-edge { display: none; }

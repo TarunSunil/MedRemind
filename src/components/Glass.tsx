@@ -58,7 +58,7 @@ export function Glass({
   width = 'auto',
   height = 'var(--tap)',
   radius = 999,
-  edge = 0.16,
+  edge = 0.07,
   bend = -140,
   children,
   className = '',
@@ -88,9 +88,9 @@ export function Glass({
     ? { backgroundOpacity: 0.1, displace: 0.3, saturation: 1.6, brightness: 50 }
     : { backgroundOpacity: 0.46, displace: 0.8, saturation: 1.45, brightness: 56 }
   const toneSettings = tone === 'bar'
-    ? { backgroundOpacity: 0.6 }
+    ? { backgroundOpacity: 0.97 }
     : tone === 'sheet'
-      ? { backgroundOpacity: 0.86, displace: 1.2 }
+      ? { backgroundOpacity: 0.98, displace: 0.45 }
       : {}
 
   return (
@@ -101,10 +101,10 @@ export function Glass({
       borderWidth={edge}
       distortionScale={bend}
       blur={9}
-      opacity={0.93}
+      opacity={tone === 'bar' || tone === 'sheet' ? 1 : 0.93}
       redOffset={0}
-      greenOffset={8}
-      blueOffset={16}
+      greenOffset={6}
+      blueOffset={12}
       refraction={isChromium && !useSimple}
       renderer="svg"
       className={className}
@@ -120,21 +120,61 @@ export function Glass({
 type GlassButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   primary?: boolean
   selected?: boolean
+  surface?: boolean
 }
 
 export const GlassButton = forwardRef<HTMLButtonElement, GlassButtonProps>(
-  function GlassButton({ primary = false, selected = false, className = '', children, ...props }, ref) {
+  function GlassButton({ primary = false, selected = false, surface = true, className = '', children, ...props }, ref) {
     return (
       <button
         ref={ref}
         className={`gbtn springy${primary ? ' gcta' : ''}${selected ? ' sel' : ''}${className ? ` ${className}` : ''}`}
         {...props}
       >
-        <Glass width="100%" height="100%">
-          {primary && <span className="gtint" aria-hidden="true" />}
+        {surface ? (
+          <Glass width="100%" height="100%">
+            {(primary || selected) && <span className="gtint" aria-hidden="true" />}
+            <span className="gbtn-label">{selected && <span aria-hidden="true">✓ </span>}{children}</span>
+          </Glass>
+        ) : (
           <span className="gbtn-label">{selected && <span aria-hidden="true">✓ </span>}{children}</span>
-        </Glass>
+        )}
       </button>
     )
   },
 )
+
+export function GlassSwitch({
+  checked,
+  label,
+  description,
+  onChange,
+}: {
+  checked: boolean
+  label: string
+  description?: string
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="display-toggle">
+      <span className="display-toggle-copy">
+        <strong>{label}</strong>
+        {description && <span>{description}</span>}
+      </span>
+      <button
+        className="glass-switch springy"
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="glass-switch-track" aria-hidden="true" />
+        <span className="glass-switch-knob" aria-hidden="true">
+          <Glass width="3rem" height="3rem" edge={0.07} bend={-90} />
+        </span>
+        <span className="glass-switch-state">{checked ? 'On' : 'Off'}</span>
+      </button>
+    </div>
+  )
+}
