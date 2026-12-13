@@ -1,13 +1,15 @@
 import { getKv, setKv } from '../db'
 
-export type TextSize = 'md' | 'lg' | 'xl' | 'xxl'
+export type TextSize = 'lg' | 'xl' | 'xxl'
 export type MotionSetting = 'normal' | 'reduced'
 export type GlassSetting = 'standard' | 'simple'
+export type LensSetting = 'tinted' | 'clear'
 
 export type DisplaySettings = {
   textSize: TextSize
   motion: MotionSetting
   glass: GlassSetting
+  lens: LensSetting
 }
 
 export type DisplaySettingKey = keyof DisplaySettings
@@ -17,23 +19,28 @@ export type DisplayRoot = {
     text?: string
     motion?: string
     glass?: string
+    lens?: string
   }
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
-  textSize: 'md',
+  textSize: 'lg',
   motion: 'normal',
   glass: 'standard',
+  lens: 'tinted',
 }
 
 const isTextSize = (value: unknown): value is TextSize =>
-  value === 'md' || value === 'lg' || value === 'xl' || value === 'xxl'
+  value === 'lg' || value === 'xl' || value === 'xxl'
 
 const isMotionSetting = (value: unknown): value is MotionSetting =>
   value === 'normal' || value === 'reduced'
 
 const isGlassSetting = (value: unknown): value is GlassSetting =>
   value === 'standard' || value === 'simple'
+
+const isLensSetting = (value: unknown): value is LensSetting =>
+  value === 'tinted' || value === 'clear'
 
 function getLocalStorage(): StorageMirror | undefined {
   try {
@@ -49,6 +56,8 @@ export function applyDisplaySettings(settings: DisplaySettings, root: DisplayRoo
   else delete root.dataset.motion
   if (settings.glass === 'simple') root.dataset.glass = 'simple'
   else delete root.dataset.glass
+  if (settings.lens === 'clear') root.dataset.lens = 'clear'
+  else delete root.dataset.lens
 }
 
 function applyDisplaySetting<K extends DisplaySettingKey>(
@@ -65,27 +74,34 @@ function applyDisplaySetting<K extends DisplaySettingKey>(
     if (value === 'simple') root.dataset.glass = 'simple'
     else delete root.dataset.glass
   }
+  if (key === 'lens') {
+    if (value === 'clear') root.dataset.lens = 'clear'
+    else delete root.dataset.lens
+  }
 }
 
 export async function loadDisplaySettings(
   storage?: StorageMirror,
   root?: DisplayRoot,
 ): Promise<{ settings: DisplaySettings; mirrorError?: string }> {
-  const [savedTextSize, savedMotion, savedGlass] = await Promise.all([
+  const [savedTextSize, savedMotion, savedGlass, savedLens] = await Promise.all([
     getKv<unknown>('textSize'),
     getKv<unknown>('motion'),
     getKv<unknown>('glass'),
+    getKv<unknown>('lens'),
   ])
   const mirror = storage ?? getLocalStorage()
   let mirrorError: string | undefined
   let localTextSize: string | null = null
   let localMotion: string | null = null
   let localGlass: string | null = null
+  let localLens: string | null = null
   if (mirror) {
     try {
       localTextSize = mirror.getItem('textSize')
       localMotion = mirror.getItem('motion')
       localGlass = mirror.getItem('glass')
+      localLens = mirror.getItem('lens')
     } catch (reason) {
       mirrorError = reason instanceof Error ? reason.message : 'Local storage is unavailable.'
     }
@@ -109,8 +125,18 @@ export async function loadDisplaySettings(
       : isGlassSetting(localGlass)
         ? localGlass
         : DEFAULT_DISPLAY_SETTINGS.glass,
+    lens: isLensSetting(savedLens)
+      ? savedLens
+      : isLensSetting(localLens)
+        ? localLens
+        : DEFAULT_DISPLAY_SETTINGS.lens,
   }
-  if (root) applyDisplaySettings(settings, root)
+  if (root) {
+    applyDisplaySettings(settings, root)
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('medreminder:glass-preferences-changed'))
+    }
+  }
   return { settings, mirrorError }
 }
 
@@ -121,7 +147,14 @@ export async function saveDisplaySetting<K extends DisplaySettingKey>(
   root?: DisplayRoot,
 ): Promise<string | undefined> {
   await setKv(key, value)
-  if (root) applyDisplaySetting(key, value, root)
+  if (root) {
+    applyDisplaySetting(key, value, root)
+    if (key === 'glass' || key === 'lens') {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('medreminder:glass-preferences-changed'))
+      }
+    }
+  }
   const mirror = storage ?? getLocalStorage()
   if (!mirror) {
     return 'Saved in MedReminder, but local storage is unavailable for the first-paint preference.'

@@ -1,52 +1,13 @@
 :root {
   --bg: var(--page-bg);
-  --card: var(--solid-surface);
-  --border: var(--glass-border);
   --text: var(--fg);
   --muted: var(--fg-muted);
   --accent-text: var(--accent);
-  --ok: #0d5a30;
-  --danger: #8f1710;
-  --control: var(--solid-surface);
+  --border: var(--card-border);
+  --control: var(--solid);
   --call-bg: #101820;
   color: var(--fg);
   accent-color: var(--accent);
-}
-
-html[data-theme='dark'] {
-  --ok: #4ade80;
-  --danger: #ffb4ab;
-  --control: #101a17;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'] {
-    color-scheme: dark;
-    --fg: #f2faf7;
-    --fg-muted: #bfd3cd;
-    --accent: #4fd1b8;
-    --on-accent: #03201a;
-    --accent-soft: rgb(79 209 184 / 20%);
-    --glass-wash: rgb(10 20 18 / 62%);
-    --glass-tint-top: rgb(255 255 255 / 8%);
-    --glass-tint-bottom: rgb(179 179 179 / 5%);
-    --glass-rim-top: rgb(255 255 255 / 50%);
-    --glass-rim-hairline: rgb(255 255 255 / 12%);
-    --glass-rim-bottom: rgb(255 255 255 / 6%);
-    --glass-border: rgb(255 255 255 / 18%);
-    --glass-shadow: 0 1rem 2.4rem rgb(0 0 0 / 45%);
-    --glass-scrim: rgb(0 0 0 / 60%);
-    --solid-surface: #121c1a;
-    --page-bg: #07110f;
-    --mesh-a: rgb(30 190 160 / 26%);
-    --mesh-b: rgb(70 120 240 / 24%);
-    --mesh-c: rgb(150 100 240 / 22%);
-    --mesh-d: rgb(30 190 160 / 12%);
-    --mesh-e: rgb(70 120 240 / 20%);
-    --ok: #4ade80;
-    --danger: #ffb4ab;
-    --control: #101a17;
-  }
 }
 
 * {

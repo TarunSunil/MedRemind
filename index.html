@@ -14,23 +14,23 @@
       try {
         root.dataset.theme = localStorage.getItem('theme') || 'system'
         const textSize = localStorage.getItem('textSize')
-        root.dataset.text =
-          textSize === 'lg' || textSize === 'xl' || textSize === 'xxl' ? textSize : 'md'
+        root.dataset.text = textSize === 'xl' || textSize === 'xxl' ? textSize : 'lg'
+        if (localStorage.getItem('lens') === 'clear') root.dataset.lens = 'clear'
         if (localStorage.getItem('motion') === 'reduced') root.dataset.motion = 'reduced'
         if (localStorage.getItem('glass') === 'simple') root.dataset.glass = 'simple'
       } catch {
         root.dataset.theme = 'system'
-        root.dataset.text = 'md'
+        root.dataset.text = 'lg'
       }
     </script>
     <title>MedReminder</title>
   </head>
-  <body class="glass-backdrop">
-    <!-- THESIS: Clear medication schedules and timely, actionable reminders; no complex tracking dashboard.
-      OWN-WORLD: Quiet clinical green, soft neutral surfaces, crisp controls, and direct language.
-      STORY: Add a course, see its schedule, and answer each reminder with one deliberate action.
-      FIRST VIEWPORT: Setup guidance and the medication form lead on mobile; the live medication list sits alongside them on wide screens.
-      FORM: The supplied MedReminder screens define the visual direction and the full-screen call is its signature interaction.
+  <body class="backdrop">
+    <!-- THESIS: Keep medication schedules and reminder actions clear; reject decorative glass on content.
+      OWN-WORLD: Colourful solid medication content beneath refractive floating controls, with a quiet Tinted default.
+      STORY: Add a course, scan its schedule, and answer a reminder with Taken, Snooze, or Skip.
+      FIRST VIEWPORT: The add form and medication list lead on mobile; the floating tab bar stays within thumb reach.
+      FORM: User-pinned React Bits GlassSurface control language; the supplied task defines the form, so no concept roll applies.
       FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
