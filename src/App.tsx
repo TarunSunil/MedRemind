@@ -80,13 +80,11 @@ function BellIcon({ className }: { className?: string }) {
 function Header({
   active,
   onChange,
-  navigationVisible,
   theme,
   onThemeChange,
 }: {
   active: Tab
   onChange: (tab: Tab) => void
-  navigationVisible: boolean
   theme: Theme
   onThemeChange: (theme: Theme) => void
 }) {
@@ -94,7 +92,7 @@ function Header({
     <header className="app-header">
       <h1>Medication reminders</h1>
       <div className="header-controls">
-        {navigationVisible && <Navigation active={active} onChange={onChange} />}
+        <Navigation active={active} onChange={onChange} />
         <label className="theme-picker">
           <span>Theme</span>
           <select value={theme} onChange={(event) => onThemeChange(event.target.value as Theme)}>
@@ -1612,13 +1610,14 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Header
-        active={state.tab}
-        onChange={setTab}
-        navigationVisible={!setupOpen}
-        theme={state.theme}
-        onThemeChange={(theme) => void updateTheme(theme)}
-      />
+      {!setupOpen && (
+        <Header
+          active={state.tab}
+          onChange={setTab}
+          theme={state.theme}
+          onThemeChange={(theme) => void updateTheme(theme)}
+        />
+      )}
       <main className="app-main">
         {!setupOpen && (
           <>
