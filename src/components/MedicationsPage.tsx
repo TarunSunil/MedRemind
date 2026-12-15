@@ -48,7 +48,7 @@ function AddMedicationForm({
   wakeTime: string
   sleepTime: string
 }) {
-  const [name, setName] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
   const [say, setSay] = useState('')
   const [doseCount, setDoseCount] = useState(3)
   const [times, setTimes] = useState(() => assignTimes(3))
@@ -69,6 +69,11 @@ function AddMedicationForm({
   }
 
   async function hearName() {
+    const name = nameInput.current?.value ?? ''
+    if (!name.trim()) {
+      setSayMessage('Enter a medication name to hear it.')
+      return
+    }
     setSayMessage('Playing pronunciation preview…')
     try {
       await previewMedication(name, say)
@@ -80,7 +85,7 @@ function AddMedicationForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const cleanName = name.trim()
+    const cleanName = nameInput.current?.value.trim() ?? ''
     if (!cleanName) {
       setError('Enter a medication name.')
       return
@@ -105,7 +110,7 @@ function AddMedicationForm({
         durationDays,
       })
       setAdded(`${cleanName} added to your reminders.`)
-      setName('')
+      if (nameInput.current) nameInput.current.value = ''
       setSay('')
       setSayMessage('')
       setDoseCount(3)
@@ -127,14 +132,13 @@ function AddMedicationForm({
       <form className="medication-form" onSubmit={(event) => void submit(event)}>
         <label className="field-label" htmlFor="medication-name">Medication name</label>
         <input
+          ref={nameInput}
           className="text-input"
           id="medication-name"
           type="text"
           maxLength={80}
           autoComplete="off"
           placeholder="e.g. Cetirizine"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
           required
         />
 
@@ -154,7 +158,7 @@ function AddMedicationForm({
             className="secondary-button hear-button"
             type="button"
             onClick={() => void hearName()}
-            disabled={!name.trim() || saving}
+            disabled={saving}
           >
             Hear it
           </PlainButton>
@@ -184,7 +188,7 @@ function AddMedicationForm({
           <div className="time-options">
             {times.map((time, index) => (
               <TimeChip
-                key={`${index}-${doseCount}`}
+                key={time}
                 value={time}
                 index={index}
                 onChange={(value) => changeTime(index, value)}
