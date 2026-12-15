@@ -83,25 +83,25 @@ export default function TabBar({ active, onChange }: { active: Tab; onChange: (t
   const qualityState = useSyncExternalStore(subscribeQuality, getQuality, () => 'light:false')
   const [quality, simple] = qualityState.split(':')
   const wantsFull = CHROMIUM && quality === 'full' && simple !== 'true'
-  const [idleReady, setIdleReady] = useState(false)
+  const [idleQuality, setIdleQuality] = useState('')
+  const idleReady = wantsFull && idleQuality === qualityState
   useEffect(() => {
-    setIdleReady(false)
     if (!wantsFull) return
     let idleId = 0
     let timeoutId = 0
     const requestIdle = (window as Window & { requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number }).requestIdleCallback
-    if (typeof requestIdle === 'function') idleId = requestIdle(() => setIdleReady(true), { timeout: 1200 })
-    else timeoutId = window.setTimeout(() => setIdleReady(true), 1)
+    if (typeof requestIdle === 'function') idleId = requestIdle(() => setIdleQuality(qualityState), { timeout: 1200 })
+    else timeoutId = window.setTimeout(() => setIdleQuality(qualityState), 1)
     return () => {
       if (idleId && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId)
       if (timeoutId) window.clearTimeout(timeoutId)
     }
-  }, [wantsFull])
+  }, [wantsFull, qualityState])
 
   const tabs = <Tabs active={active} onChange={onChange} />
   const bar = wantsFull && idleReady ? (
     <Suspense fallback={<div className="bar-light">{tabs}</div>}>
-      <FullGlassSurface width="100%" height="5rem" borderRadius={999} borderWidth={0.08} distortionScale={-70} blur={10} opacity={0.95} displace={0.8} saturation={1.25} brightness={56} backgroundOpacity={0.72} greenOffset={2} blueOffset={4} refraction renderer="svg">
+      <FullGlassSurface width="100%" height="5rem" borderRadius={999} borderWidth={0.08} distortionScale={-70} blur={10} opacity={0.95} displace={0.8} saturation={1.25} brightness={56} backgroundOpacity={0.72} greenOffset={2} blueOffset={4} refraction>
         {tabs}
       </FullGlassSurface>
     </Suspense>

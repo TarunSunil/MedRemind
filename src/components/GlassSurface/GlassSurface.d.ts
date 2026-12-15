@@ -1,6 +1,5 @@
-// Types for the React Bits <GlassSurface /> (JS + CSS variant) so a TypeScript project can import it.
-// Put this file next to GlassSurface.jsx. The component itself is NOT part of this kit: get it from React Bits.
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+// Types for the locally trimmed React Bits GlassSurface adaptation.
+import type { CSSProperties, ReactNode } from 'react';
 
 export interface GlassSurfaceProps {
   children?: ReactNode;
@@ -18,13 +17,8 @@ export interface GlassSurfaceProps {
   redOffset?: number;
   greenOffset?: number;
   blueOffset?: number;
-  xChannel?: 'R' | 'G' | 'B';
-  yChannel?: 'R' | 'G' | 'B';
   mixBlendMode?: string;
   refraction?: boolean;
-  renderer?: 'auto' | 'svg' | 'mirror' | 'webgl';
-  backdrop?: RefObject<HTMLElement | null>;
-  shape?: string;
   className?: string;
   style?: CSSProperties;
 }
