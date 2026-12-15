@@ -11,15 +11,23 @@ const CHROMIUM = (() => {
   return probe.style.backdropFilter !== ''
 })()
 
+const readQuality = () => `${document.documentElement.dataset.glassQuality === 'full' ? 'full' : 'light'}:${document.documentElement.dataset.glass === 'simple'}`
+let qualitySnapshot = typeof document === 'undefined' ? 'light:false' : readQuality()
+
 const subscribeQuality = (listener: () => void) => {
-  const observer = new MutationObserver(listener)
+  const observer = new MutationObserver(() => {
+    const next = readQuality()
+    if (next === qualitySnapshot) return
+    qualitySnapshot = next
+    listener()
+  })
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-glass-quality', 'data-glass'],
   })
   return () => observer.disconnect()
 }
-const getQuality = () => `${document.documentElement.dataset.glassQuality === 'full' ? 'full' : 'light'}:${document.documentElement.dataset.glass === 'simple'}`
+const getQuality = () => qualitySnapshot
 
 function Tabs({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
   const navRef = useRef<HTMLElement | null>(null)
