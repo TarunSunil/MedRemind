@@ -1,6 +1,38 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
 import type { AppState, DoseLog, Medication, OneOff, Ringing, Tab, Theme } from './types'
 import { addLog, delMed, getKv, getLogs, getMeds, putMed, setKv } from './db'
+import { nextDose } from './lib/schedule'
+
+export type CachedNextReminder = { at: number; names: string } | null
+const NEXT_REMINDER_CACHE = 'medreminder:nextReminder'
+
+export function readCachedNextReminder(): CachedNextReminder {
+  try {
+    const raw = localStorage.getItem(NEXT_REMINDER_CACHE)
+    if (!raw) return null
+    const value: unknown = JSON.parse(raw)
+    if (!value || typeof value !== 'object') return null
+    const preview = value as { at?: unknown; names?: unknown }
+    return typeof preview.at === 'number' && Number.isFinite(preview.at) && typeof preview.names === 'string'
+      ? { at: preview.at, names: preview.names }
+      : null
+  } catch {
+    return null
+  }
+}
+
+function cacheNextReminder(medications: Medication[]) {
+  try {
+    const due = nextDose(medications, Date.now())
+    if (!due) {
+      localStorage.removeItem(NEXT_REMINDER_CACHE)
+      return
+    }
+    localStorage.setItem(NEXT_REMINDER_CACHE, JSON.stringify({ at: due.at, names: due.meds.map(medication => medication.name).join(', ') }))
+  } catch {
+    // IndexedDB remains the source of truth when storage is restricted.
+  }
+}
 
 const initialState: AppState = {
   ready: false,
@@ -43,6 +75,7 @@ export function useStoreSelector<T>(selector: (value: AppState) => T) {
 
 export function updateState(update: Partial<AppState>) {
   state = { ...state, ...update }
+  if (update.meds) cacheNextReminder(update.meds)
   listeners.forEach((listener) => listener())
 }
 

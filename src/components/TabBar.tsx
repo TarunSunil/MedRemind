@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { scheduleIdleTask } from '../lib/idle'
 import type { Tab } from '../types'
 
 const FullGlassSurface = lazy(() => import('./GlassSurface/GlassSurface.jsx'))
@@ -87,15 +88,7 @@ export default function TabBar({ active, onChange }: { active: Tab; onChange: (t
   const idleReady = wantsFull && idleQuality === qualityState
   useEffect(() => {
     if (!wantsFull) return
-    let idleId = 0
-    let timeoutId = 0
-    const requestIdle = (window as Window & { requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number }).requestIdleCallback
-    if (typeof requestIdle === 'function') idleId = requestIdle(() => setIdleQuality(qualityState), { timeout: 1200 })
-    else timeoutId = window.setTimeout(() => setIdleQuality(qualityState), 1)
-    return () => {
-      if (idleId && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId)
-      if (timeoutId) window.clearTimeout(timeoutId)
-    }
+    return scheduleIdleTask(() => setIdleQuality(qualityState), 1_200)
   }, [wantsFull, qualityState])
 
   const tabs = <Tabs active={active} onChange={onChange} />

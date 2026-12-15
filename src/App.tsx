@@ -16,9 +16,11 @@ import {
   testCall,
   unlockAlerts,
 } from './engine'
+import { scheduleIdleTask } from './lib/idle'
 import { shouldShowSetup, type SetupNotificationState } from './lib/setup'
 import {
   loadStore,
+  readCachedNextReminder,
   selectReady,
   selectRinging,
   selectTab,
@@ -86,10 +88,13 @@ function App() {
   const [continueWithoutNotifications, setContinueWithoutNotifications] = useState(false)
   const [notificationPermission, setNotificationPermission] = useState(currentNotificationPermission)
   const [notificationsWereGranted, setNotificationsWereGranted] = useState(false)
+  const [startupResolved, setStartupResolved] = useState(false)
+  const [cachedReminder] = useState(readCachedNextReminder)
 
   useEffect(() => {
     let active = true
     let engineStarted = false
+    let cancelIdle = () => {}
     async function start() {
       try {
         const [
@@ -97,11 +102,18 @@ function App() {
           savedSoundTested,
           savedContinueWithoutNotifications,
           savedNotificationsWereGranted,
+          savedWake,
+          savedSleep,
+          existingProtection,
         ] = await Promise.all([
           getKv<boolean>('setupDone'),
           getKv<boolean>('soundTested'),
           getKv<boolean>('continueWithoutNotifications'),
           getKv<boolean>('notificationsWereGranted'),
+          getKv<string>('wakeTime'),
+          getKv<string>('sleepTime'),
+          navigator.storage?.persisted?.() ?? Promise.resolve(false),
+          loadStore(),
         ])
         if (!active) return
         const permission = currentNotificationPermission()
@@ -112,12 +124,13 @@ function App() {
           notif: notificationState,
           soundTested: savedSoundTested === true,
         })
-        if (alreadyComplete && savedSetupDone !== true) await setKv('setupDone', true)
-        const hadGrantedNotifications =
-          savedNotificationsWereGranted === true || permission === 'granted'
+        const setupWrites: Promise<unknown>[] = []
+        if (alreadyComplete && savedSetupDone !== true) setupWrites.push(setKv('setupDone', true))
+        const hadGrantedNotifications = savedNotificationsWereGranted === true || permission === 'granted'
         if (permission === 'granted' && savedNotificationsWereGranted !== true) {
-          await setKv('notificationsWereGranted', true)
+          setupWrites.push(setKv('notificationsWereGranted', true))
         }
+        await Promise.all(setupWrites)
         if (!active) return
         setSetupDone(alreadyComplete)
         setSoundTested(savedSoundTested === true)
@@ -132,38 +145,41 @@ function App() {
             notif: notificationState,
             soundTested: savedSoundTested === true,
           })
-        ) {
-          setSetupOpen(true)
-        }
-        await loadStore()
-        const [savedWake, savedSleep] = await Promise.all([
-          getKv<string>('wakeTime'),
-          getKv<string>('sleepTime'),
-        ])
-        if (!active) return
+        ) setSetupOpen(true)
         setWakeTime(savedWake ?? '07:00')
         setSleepTime(savedSleep ?? '23:00')
-        const storage = navigator.storage
-        const existingProtection = await storage?.persisted?.()
-        const protectedStorage = existingProtection || (await storage?.persist?.()) || false
-        if (active) setStorageProtected(protectedStorage)
-        await initializeAlarmEngine()
-        engineStarted = true
+        setStorageProtected(existingProtection)
+        setStartupResolved(true)
+        cancelIdle = scheduleIdleTask(() => {
+          if (!active) return
+          const persistTask = existingProtection
+            ? Promise.resolve(true)
+            : Promise.resolve().then(() => navigator.storage?.persist?.() ?? false)
+          void Promise.allSettled([persistTask, initializeAlarmEngine()]).then(([persistResult, engineResult]) => {
+            if (persistResult.status === 'fulfilled' && active) {
+              setStorageProtected(existingProtection || persistResult.value)
+            }
+            if (engineResult.status === 'fulfilled') {
+              if (active) engineStarted = true
+              else void stopAlarmEngine()
+            } else if (active) {
+              setAppError(engineResult.reason instanceof Error ? engineResult.reason.message : 'Could not start medication reminders.')
+            }
+          })
+        }, 1_200)
       } catch (reason) {
         if (active) {
-          setStartupError(
-            reason instanceof Error ? reason.message : 'MedReminder could not load its saved data.',
-          )
+          setStartupResolved(true)
+          setStartupError(reason instanceof Error ? reason.message : 'MedReminder could not load its saved data.')
         }
       }
     }
     void start()
-    const onBackupImported = () => {
-      window.location.reload()
-    }
+    const onBackupImported = () => window.location.reload()
     window.addEventListener('medreminder:backup-imported', onBackupImported)
     return () => {
       active = false
+      cancelIdle()
       window.removeEventListener('medreminder:backup-imported', onBackupImported)
       if (engineStarted) void stopAlarmEngine()
     }
@@ -262,11 +278,16 @@ function App() {
     }
   }
 
-  if (!ready) {
+  if (!ready || !startupResolved) {
     return (
       <div className="loading-shell" aria-label="Loading medication reminders" role="status">
         <span className="loading-mark" />
         <span>Loading your reminders…</span>
+        {cachedReminder && (
+          <p className="loading-next-reminder">
+            Next reminder: <strong>{new Date(cachedReminder.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</strong> · {cachedReminder.names}
+          </p>
+        )}
         {startupError && <p className="startup-error">{startupError}</p>}
       </div>
     )
