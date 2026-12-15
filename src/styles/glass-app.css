@@ -90,20 +90,15 @@ html[data-glass='simple'] .glass-surface__sheen, html[data-glass='simple'] .glas
 html[data-glass='simple'] .scroll-edge { display: none; }
 
 /* motion */
-.springy { transition: transform var(--dur) var(--spring); will-change: transform; }
+.springy { transition: transform var(--dur) var(--spring); }
 .springy:active { transform: scale(.93) scaleY(.96); transition-duration: 120ms; transition-timing-function: ease-out; }
 @media (hover: hover) { .springy:hover { transform: scale(1.03); } .springy:active { transform: scale(.93) scaleY(.96); } }
-@keyframes pop-in { from { opacity: 0; transform: translateY(1.25rem) scale(.94); } to { opacity: 1; transform: none; } }
-.pop-in { animation: pop-in var(--dur) var(--spring) both; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes sheet-pop { from { opacity: 0; transform: scale(.86) translateY(1rem); } to { opacity: 1; transform: none; } }
 @keyframes sheet-up { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
 dialog.gdialog { position: fixed; padding: 0; max-width: min(36rem, calc(100vw - 2rem)); width: 100%; }
 dialog.gdialog[open] { animation: sheet-pop 600ms var(--spring) both; }
 dialog.gdialog::backdrop { background: var(--scrim); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
 @media (max-width: 40rem) { dialog.gdialog { margin: auto auto .75rem; } dialog.gdialog[open] { animation: sheet-up 650ms var(--soft) both; } }
-@keyframes wiggle { 0%,100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(0); } }
-.ring-wiggle { animation: wiggle 1.6s ease-in-out infinite; transform-origin: 50% 10%; }
-@keyframes drift { to { transform: translate3d(8%, -6%, 0) scale(1.1); } }
 
 /* call screen: vivid moving backdrop, dark lens tokens, huge glass buttons */
 .call-dark { color-scheme: dark; --fg:#fff; --fg-muted:#d6e2de; --lens-fill:rgba(255,255,255,.14); --lens-hi:rgba(255,255,255,.55); --lens-lo:rgba(255,255,255,.16); --lens-hair:rgba(255,255,255,.14); --lens-edge:rgba(255,255,255,.3); --lens-shadow:0 .7rem 1.8rem rgba(0,0,0,.5); }
@@ -130,7 +125,6 @@ html[data-glass='simple'] .backdrop { background: var(--solid); }
 dialog.gdialog{position:fixed;padding:0;border:0;background:none;max-width:min(36rem,calc(100vw - 2rem));width:100%;color:var(--fg)}
 
 .call{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;padding:2rem;text-align:center;background:#0b1420;color:#fff;overflow:hidden}
-.call::before{content:'';position:absolute;inset:-20%;z-index:-1;background:radial-gradient(28rem 24rem at 20% 25%,rgba(236,72,153,.75),transparent 62%),radial-gradient(30rem 26rem at 85% 30%,rgba(56,189,248,.75),transparent 62%),radial-gradient(34rem 28rem at 50% 90%,rgba(34,197,94,.6),transparent 62%),radial-gradient(24rem 20rem at 75% 75%,rgba(250,204,21,.5),transparent 62%);animation:drift 12s ease-in-out infinite alternate}
 .call.on{display:flex}.call h2{font-size:var(--fs-big);line-height:1.12;margin:.25rem 0 1rem;text-shadow:0 .1rem .8rem rgba(0,0,0,.45)}
 .orb{width:7.5rem;height:7.5rem}.gbtn.big{width:min(100%,26rem)}.gbtn.big .glass-surface__content{font-size:1.55rem;font-weight:780;color:#fff}
 .call .glass-surface__content{color:#fff}.gtint.ok{background:rgba(22,150,76,.8)}

@@ -267,7 +267,7 @@ const MedicationCard = memo(function MedicationCard({
   }
 
   return (
-    <li className="medication-card card pop-in">
+    <li className="medication-card card">
       <div className="medication-card-content">
         <div className="medication-copy">
           <h3>{medication.name}</h3>

@@ -65,7 +65,7 @@ export default function HistoryPage() {
         <div className="history-groups">
           {groups.map(([key, dayLogs], index) => (
             <section
-              className="history-group card pop-in"
+              className="history-group card"
               key={key}
               style={{ '--i': index } as CSSProperties}
               aria-label={dateLabel(dayLogs[0].scheduledAt)}

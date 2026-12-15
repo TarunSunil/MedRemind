@@ -31,7 +31,7 @@ const getQuality = () => qualitySnapshot
 
 function Tabs({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
   const navRef = useRef<HTMLElement | null>(null)
-  const [indicator, setIndicator] = useState({ left: 0, width: 0 })
+  const [indicator, setIndicator] = useState({ left: 0 })
   useLayoutEffect(() => {
     const nav = navRef.current
     if (!nav) return
@@ -43,7 +43,7 @@ function Tabs({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void 
         if (!selected) return
         const navBounds = nav.getBoundingClientRect()
         const selectedBounds = selected.getBoundingClientRect()
-        setIndicator({ left: selectedBounds.left - navBounds.left, width: selectedBounds.width })
+        setIndicator({ left: selectedBounds.left - navBounds.left })
       })
     }
     const observer = new ResizeObserver(measure)
@@ -67,7 +67,7 @@ function Tabs({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void 
   ]
   return (
     <nav ref={navRef} className="primary-nav-content tabs" aria-label="Main navigation">
-      <span className="nav-indicator tab-ind" aria-hidden="true" style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }} />
+      <span className="nav-indicator tab-ind" aria-hidden="true" style={{ transform: `translateX(${indicator.left}px)` }} />
       {tabs.map((tab) => (
         <button className={`nav-tab springy${active === tab.id ? ' is-active' : ''}`} key={tab.id} type="button" aria-current={active === tab.id ? 'page' : undefined} onClick={() => onChange(tab.id)}>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d={tab.icon} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>

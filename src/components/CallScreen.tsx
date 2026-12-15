@@ -62,8 +62,8 @@ export default function CallScreen({ ringing }: { ringing: Ringing }) {
 
   return (
     <div className="call-overlay" role="alertdialog" aria-modal="true" aria-labelledby="call-title" aria-describedby="call-subtitle">
-      <div className="call-content pop-in">
-        <div className="call-bell ring-wiggle">
+      <div className="call-content">
+        <div className="call-bell">
           <div className="orb"><BellIcon /></div>
         </div>
         <p id="call-subtitle" className="call-kicker">Medication reminder</p>
