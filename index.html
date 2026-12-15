@@ -18,6 +18,8 @@
         if (localStorage.getItem('lens') === 'clear') root.dataset.lens = 'clear'
         if (localStorage.getItem('motion') === 'reduced') root.dataset.motion = 'reduced'
         if (localStorage.getItem('glass') === 'simple') root.dataset.glass = 'simple'
+        const glassQuality = localStorage.getItem('glassQuality')
+        root.dataset.glassQuality = glassQuality === 'full' ? 'full' : 'light'
       } catch {
         root.dataset.theme = 'system'
         root.dataset.text = 'lg'

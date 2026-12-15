@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -9,9 +8,9 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { exportAll, getKv, importAll, setKv } from './db'
 import { PlainButton, PlainSwitch } from './components/Controls'
+import TabBar from './components/TabBar'
 import {
   initializeAlarmEngine,
   prepareForMedicationAdd,
@@ -92,7 +91,7 @@ function Header({
     <header className="app-header">
       <h1>Medication reminders</h1>
       <div className="header-controls">
-        <Navigation active={active} onChange={onChange} />
+        <TabBar active={active} onChange={onChange} />
         <label className="theme-picker">
           <span>Theme</span>
           <select value={theme} onChange={(event) => onThemeChange(event.target.value as Theme)}>
@@ -104,99 +103,6 @@ function Header({
       </div>
     </header>
   )
-}
-
-function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
-  const navRef = useRef<HTMLElement | null>(null)
-  const [indicator, setIndicator] = useState({ left: 0, width: 0 })
-  const [desktopLayout, setDesktopLayout] = useState(() =>
-    window.matchMedia('(min-width: 60rem)').matches,
-  )
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 60rem)')
-    const updateLayout = () => setDesktopLayout(media.matches)
-    media.addEventListener('change', updateLayout)
-    return () => media.removeEventListener('change', updateLayout)
-  }, [])
-  useLayoutEffect(() => {
-    const nav = navRef.current
-    if (!nav) return
-    let frame = 0
-    const measure = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const selected = nav.querySelector<HTMLElement>('[aria-current="page"]')
-        if (!selected) return
-        const navBounds = nav.getBoundingClientRect()
-        const selectedBounds = selected.getBoundingClientRect()
-        setIndicator({
-          left: selectedBounds.left - navBounds.left,
-          width: selectedBounds.width,
-        })
-      })
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(nav)
-    window.addEventListener('resize', measure, { passive: true })
-    const textObserver = new MutationObserver(measure)
-    textObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-text'],
-    })
-    measure()
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      textObserver.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [active])
-  const tabs: Array<{ id: Tab; label: string; icon: string }> = [
-    { id: 'medications', label: 'Medications', icon: 'M12 3v18M3 12h18' },
-    { id: 'history', label: 'History', icon: 'M3 12a9 9 0 1 0 2.64-6.36M3 4v5h5m4-1v5l3 2' },
-    { id: 'settings', label: 'Settings', icon: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-6v2m0 15v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64' },
-  ]
-  const navigation = (
-    <div className="primary-nav-bar">
-      <nav ref={navRef} className="primary-nav-content" aria-label="Main navigation">
-        <span
-          className="nav-indicator"
-          aria-hidden="true"
-          style={{
-            width: indicator.width,
-            transform: `translateX(${indicator.left}px)`,
-          }}
-        />
-        {tabs.map((tab) => (
-          <button
-            className={`nav-tab springy${active === tab.id ? ' is-active' : ''}`}
-            key={tab.id}
-            type="button"
-            aria-current={active === tab.id ? 'page' : undefined}
-            onClick={() => onChange(tab.id)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d={tab.icon} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="nav-tab-label">
-              <span className="nav-label-long">{tab.label}</span>
-              <span className="nav-label-short">{tab.id === 'medications' ? 'Meds' : tab.label}</span>
-            </span>
-            <span className="nav-check" aria-hidden="true">{active === tab.id ? '✓' : ''}</span>
-          </button>
-        ))}
-      </nav>
-    </div>
-  )
-  return desktopLayout
-    ? navigation
-    : createPortal(
-        <>
-          <div className="scroll-edge" aria-hidden="true" />
-          {navigation}
-        </>,
-        document.body,
-      )
 }
 
 function currentNotificationPermission(): NotificationPermission | 'unsupported' {
@@ -1135,6 +1041,27 @@ function DisplaySettingsSection() {
       <div className="panel-heading">
         <h3 id="display-heading">Display</h3>
         <p>Make text and controls easier to see and use.</p>
+      </div>
+
+      <div className="text-size-setting">
+        <p className="field-label" id="glass-quality-label">Glass quality</p>
+        <div className="display-size-options" role="group" aria-labelledby="glass-quality-label">
+          {([
+            { value: 'light', label: 'Light (smoothest)' },
+            { value: 'full', label: 'Full (refraction)' },
+          ] as const).map(({ value, label }) => (
+            <PlainButton
+              className="display-choice"
+              key={value}
+              type="button"
+              aria-pressed={settings.glassQuality === value}
+              selected={settings.glassQuality === value}
+              onClick={() => void update('glassQuality', value)}
+            >
+              {label}
+            </PlainButton>
+          ))}
+        </div>
       </div>
 
       <div className="text-size-setting">

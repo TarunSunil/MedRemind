@@ -4,12 +4,14 @@ export type TextSize = 'lg' | 'xl' | 'xxl'
 export type MotionSetting = 'normal' | 'reduced'
 export type GlassSetting = 'standard' | 'simple'
 export type LensSetting = 'tinted' | 'clear'
+export type GlassQuality = 'light' | 'full'
 
 export type DisplaySettings = {
   textSize: TextSize
   motion: MotionSetting
   glass: GlassSetting
   lens: LensSetting
+  glassQuality: GlassQuality
 }
 
 export type DisplaySettingKey = keyof DisplaySettings
@@ -20,6 +22,7 @@ export type DisplayRoot = {
     motion?: string
     glass?: string
     lens?: string
+  glassQuality?: string
   }
 }
 
@@ -28,6 +31,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   motion: 'normal',
   glass: 'standard',
   lens: 'tinted',
+  glassQuality: 'light',
 }
 
 const isTextSize = (value: unknown): value is TextSize =>
@@ -41,6 +45,7 @@ const isGlassSetting = (value: unknown): value is GlassSetting =>
 
 const isLensSetting = (value: unknown): value is LensSetting =>
   value === 'tinted' || value === 'clear'
+const isGlassQuality = (value: unknown): value is GlassQuality => value === 'light' || value === 'full'
 
 function getLocalStorage(): StorageMirror | undefined {
   try {
@@ -58,6 +63,7 @@ export function applyDisplaySettings(settings: DisplaySettings, root: DisplayRoo
   else delete root.dataset.glass
   if (settings.lens === 'clear') root.dataset.lens = 'clear'
   else delete root.dataset.lens
+  root.dataset.glassQuality = settings.glassQuality
 }
 
 function applyDisplaySetting<K extends DisplaySettingKey>(
@@ -78,17 +84,19 @@ function applyDisplaySetting<K extends DisplaySettingKey>(
     if (value === 'clear') root.dataset.lens = 'clear'
     else delete root.dataset.lens
   }
+  if (key === 'glassQuality') root.dataset.glassQuality = value
 }
 
 export async function loadDisplaySettings(
   storage?: StorageMirror,
   root?: DisplayRoot,
 ): Promise<{ settings: DisplaySettings; mirrorError?: string }> {
-  const [savedTextSize, savedMotion, savedGlass, savedLens] = await Promise.all([
+  const [savedTextSize, savedMotion, savedGlass, savedLens, savedGlassQuality] = await Promise.all([
     getKv<unknown>('textSize'),
     getKv<unknown>('motion'),
     getKv<unknown>('glass'),
     getKv<unknown>('lens'),
+    getKv<unknown>('glassQuality'),
   ])
   const mirror = storage ?? getLocalStorage()
   let mirrorError: string | undefined
@@ -96,12 +104,14 @@ export async function loadDisplaySettings(
   let localMotion: string | null = null
   let localGlass: string | null = null
   let localLens: string | null = null
+  let localGlassQuality: string | null = null
   if (mirror) {
     try {
       localTextSize = mirror.getItem('textSize')
       localMotion = mirror.getItem('motion')
       localGlass = mirror.getItem('glass')
       localLens = mirror.getItem('lens')
+      localGlassQuality = mirror.getItem('glassQuality')
     } catch (reason) {
       mirrorError = reason instanceof Error ? reason.message : 'Local storage is unavailable.'
     }
@@ -130,6 +140,11 @@ export async function loadDisplaySettings(
       : isLensSetting(localLens)
         ? localLens
         : DEFAULT_DISPLAY_SETTINGS.lens,
+    glassQuality: isGlassQuality(savedGlassQuality)
+      ? savedGlassQuality
+      : isGlassQuality(localGlassQuality)
+        ? localGlassQuality
+        : DEFAULT_DISPLAY_SETTINGS.glassQuality,
   }
   if (root) {
     applyDisplaySettings(settings, root)
