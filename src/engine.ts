@@ -8,7 +8,8 @@ import type { DoseStatus, OneOff, Ringing } from './types'
 let lastCheck = Date.now()
 let oneOff: OneOff | null = null
 let ringing: Ringing | null = null
-let tickInterval: number | undefined
+let tickTimeout: number | undefined
+let engineStarted = false
 let ringTimeout: number | undefined
 let toneInterval: number | undefined
 let voiceInterval: number | undefined
@@ -314,7 +315,10 @@ async function startRing(ids: string[], at: number, attempt: number, startedAt =
 }
 
 export async function tick() {
-  if (ringing || ticking) return
+  if (ringing || ticking) {
+    scheduleNextTick()
+    return
+  }
   ticking = true
   try {
     const now = Date.now()
@@ -348,7 +352,25 @@ export async function tick() {
     }
   } finally {
     ticking = false
+    scheduleNextTick()
   }
+}
+
+function scheduleNextTick() {
+  if (tickTimeout !== undefined) window.clearTimeout(tickTimeout)
+  tickTimeout = undefined
+  if (!engineStarted || ringing) return
+  const medicationDue = nextDose(getState().meds, lastCheck)?.at
+  const dueAt = oneOff ? Math.min(medicationDue ?? Infinity, oneOff.at) : medicationDue
+  const delay = Math.max(100, Math.min(60_000, dueAt === undefined ? 60_000 : dueAt - Date.now()))
+  tickTimeout = window.setTimeout(() => {
+    tickTimeout = undefined
+    void tick()
+  }, delay)
+}
+
+export function rescheduleAlarmCheck() {
+  scheduleNextTick()
 }
 
 export async function initializeAlarmEngine() {
@@ -370,8 +392,7 @@ export async function initializeAlarmEngine() {
   }
 
   void requestWakeLock()
-  if (tickInterval !== undefined) window.clearInterval(tickInterval)
-  tickInterval = window.setInterval(() => void tick(), 1_000)
+  engineStarted = true
   window.addEventListener('focus', runTick)
   window.addEventListener('pageshow', runTick)
   document.addEventListener('visibilitychange', onVisibilityChange)
@@ -417,6 +438,7 @@ async function answerRing(status: 'TAKEN' | 'SKIPPED') {
   oneOff = null
   await logDose(active.ids, active.at, status)
   await persistAlarmState()
+  scheduleNextTick()
 }
 
 async function snoozeRing() {
@@ -427,6 +449,7 @@ async function snoozeRing() {
   oneOff = { at: Date.now() + 10 * 60_000, ids: active.ids, attempt: 0 }
   await logDose(active.ids, active.at, 'SNOOZED')
   await persistAlarmState()
+  scheduleNextTick()
 }
 
 export const takeDose = () => answerRing('TAKEN')
@@ -441,12 +464,14 @@ export async function testCall() {
     attempt: 2,
   }
   await persistAlarmState()
+  scheduleNextTick()
 }
 
 export async function prepareForMedicationAdd() {
   await tick()
   lastCheck = Math.max(lastCheck, Date.now())
   await setKv('lastCheck', lastCheck)
+  scheduleNextTick()
 }
 
 export async function removeMedicationFromAlarms(id: string) {
@@ -462,6 +487,7 @@ export async function removeMedicationFromAlarms(id: string) {
     }
   }
   await persistAlarmState()
+  scheduleNextTick()
 }
 
 export async function setKeepScreenOn(enabled: boolean) {
@@ -472,8 +498,9 @@ export async function setKeepScreenOn(enabled: boolean) {
 }
 
 export async function stopAlarmEngine() {
-  if (tickInterval !== undefined) window.clearInterval(tickInterval)
-  tickInterval = undefined
+  engineStarted = false
+  if (tickTimeout !== undefined) window.clearTimeout(tickTimeout)
+  tickTimeout = undefined
   window.removeEventListener('focus', runTick)
   window.removeEventListener('pageshow', runTick)
   document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -492,4 +519,5 @@ export async function resetAlarmEngineAfterImport() {
   oneOff = null
   lastCheck = Date.now()
   await persistAlarmState()
+  scheduleNextTick()
 }

@@ -1,6 +1,6 @@
 import { memo, useCallback, useRef, useState, type FormEvent } from 'react'
 import { PlainButton } from './Controls'
-import { prepareForMedicationAdd, previewMedication, removeMedicationFromAlarms } from '../engine'
+import { prepareForMedicationAdd, previewMedication, removeMedicationFromAlarms, rescheduleAlarmCheck } from '../engine'
 import { assignTimes, to12h } from '../lib/times'
 import { dayInfo, todayStr } from '../lib/schedule'
 import { addMedication, deleteMedication, selectMeds, updateMedicationSay, useStoreSelector } from '../store'
@@ -109,6 +109,7 @@ function AddMedicationForm({
         startDate: todayStr(),
         durationDays,
       })
+      rescheduleAlarmCheck()
       setAdded(`${cleanName} added to your reminders.`)
       if (nameInput.current) nameInput.current.value = ''
       setSay('')
@@ -329,6 +330,7 @@ const MedicationList = memo(function MedicationList({ medications }: { medicatio
   const remove = useCallback(async (id: string) => {
     await removeMedicationFromAlarms(id)
     await deleteMedication(id)
+    rescheduleAlarmCheck()
   }, [])
   const onDelete = useCallback((id: string) => void remove(id), [remove])
 
