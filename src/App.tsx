@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { exportAll, getKv, importAll, setKv } from './db'
-import { Glass, GlassButton, GlassSwitch } from './components/Glass'
+import { PlainButton, PlainSwitch } from './components/Controls'
 import {
   initializeAlarmEngine,
   prepareForMedicationAdd,
@@ -157,7 +157,7 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
     { id: 'settings', label: 'Settings', icon: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-6v2m0 15v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64' },
   ]
   const navigation = (
-    <Glass className="primary-nav" tone="bar" width="var(--nav-width)" height="auto">
+    <div className="primary-nav-bar">
       <nav ref={navRef} className="primary-nav-content" aria-label="Main navigation">
         <span
           className="nav-indicator"
@@ -186,7 +186,7 @@ function Navigation({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
           </button>
         ))}
       </nav>
-    </Glass>
+    </div>
   )
   return desktopLayout
     ? navigation
@@ -332,7 +332,7 @@ function SetupDialog({
         onLater()
       }}
     >
-      <Glass className="setup-dialog-glass" tone="sheet" width="100%" height="auto" radius={40} edge={0.05} bend={-110}>
+      <div className="setup-dialog-surface">
         <div className="setup-dialog-content">
           <div className="panel-heading">
             <h2 id="setup-heading">One-time setup</h2>
@@ -353,7 +353,7 @@ function SetupDialog({
                   ) : permission === 'denied' ? (
                     <>
                       <p role="alert">To re-enable notifications: browser Settings → Site settings → Notifications.</p>
-                      <GlassButton
+                      <PlainButton
                         ref={firstActionRef}
                         className="secondary-button"
                         type="button"
@@ -361,10 +361,10 @@ function SetupDialog({
                         onClick={() => void chooseContinueWithoutNotifications()}
                       >
                         Continue without notifications
-                      </GlassButton>
+                      </PlainButton>
                     </>
                   ) : (
-                    <GlassButton
+                    <PlainButton
                       ref={firstActionRef}
                       className="secondary-button"
                       type="button"
@@ -373,7 +373,7 @@ function SetupDialog({
                       onClick={() => void enableNotifications()}
                     >
                       Allow notifications
-                    </GlassButton>
+                    </PlainButton>
                   )}
                 </div>
               </li>
@@ -385,7 +385,7 @@ function SetupDialog({
               <div className="setup-step-content">
                 <h3>Test sound and voice</h3>
                 <p>{soundTested ? 'Sound test completed.' : 'A test call will ring in 10 seconds.'}</p>
-                <GlassButton
+                <PlainButton
                   ref={permission === 'unsupported' || permission === 'granted' || continueWithoutNotifications ? firstActionRef : undefined}
                   className="secondary-button"
                   type="button"
@@ -394,14 +394,14 @@ function SetupDialog({
                   onClick={() => void runSoundTest()}
                 >
                   {soundTested ? 'Test again' : 'Test sound and voice'}
-                </GlassButton>
+                </PlainButton>
               </div>
             </li>
             <li className="setup-step setup-switch-step">
               <span className={`setup-number${keepOn ? ' is-done' : ''}`} aria-hidden="true">
                 {keepOn ? '✓' : '3'}
               </span>
-              <GlassSwitch
+              <PlainSwitch
                 checked={keepOn}
                 label="Keep screen on while MedReminder is open"
                 description="Recommended while using MedReminder."
@@ -413,10 +413,10 @@ function SetupDialog({
           {allSet && <p className="inline-message" role="status">All set ✓</p>}
           {message && <p className="inline-message" role="status">{message}</p>}
           <div className="setup-dialog-actions">
-            <GlassButton className="text-button" type="button" onClick={onLater}>Later</GlassButton>
+            <PlainButton className="text-button" type="button" onClick={onLater}>Later</PlainButton>
           </div>
         </div>
-      </Glass>
+      </div>
     </dialog>
   )
 }
@@ -441,9 +441,9 @@ function TimeChip({
 
   return (
     <span className="time-chip-wrap">
-      <GlassButton className="time-chip" type="button" onClick={openPicker} aria-label={`Change reminder time ${index + 1}, ${to12h(value)}`}>
+      <PlainButton className="time-chip" type="button" onClick={openPicker} aria-label={`Change reminder time ${index + 1}, ${to12h(value)}`}>
         {to12h(value)}
-      </GlassButton>
+      </PlainButton>
       <input
         className="visually-hidden-time"
         ref={inputRef}
@@ -566,14 +566,14 @@ function AddMedicationForm({
             value={say}
             onChange={(event) => setSay(event.target.value)}
           />
-          <GlassButton
+          <PlainButton
             className="secondary-button hear-button"
             type="button"
             onClick={() => void hearName()}
             disabled={!name.trim() || saving}
           >
             Hear it
-          </GlassButton>
+          </PlainButton>
         </div>
         {sayMessage && <p className="form-message" role="status">{sayMessage}</p>}
 
@@ -581,7 +581,7 @@ function AddMedicationForm({
           <legend className="field-label">Times per day</legend>
           <div className="dose-options">
             {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => (
-              <GlassButton
+              <PlainButton
                 className="dose-option"
                 key={count}
                 type="button"
@@ -590,7 +590,7 @@ function AddMedicationForm({
                 onClick={() => changeCount(count)}
               >
                 {count}
-              </GlassButton>
+              </PlainButton>
             ))}
           </div>
         </fieldset>
@@ -624,9 +624,9 @@ function AddMedicationForm({
 
         {error && <p className="form-message is-error" role="alert">{error}</p>}
         {added && <p className="form-message" role="status">{added}</p>}
-        <GlassButton className="add-button" type="submit" disabled={saving} primary>
+        <PlainButton className="add-button" type="submit" disabled={saving} primary>
           {saving ? 'Saving…' : 'Add medication'}
-        </GlassButton>
+        </PlainButton>
       </form>
     </section>
   )
@@ -689,8 +689,8 @@ function MedicationCard({
           <p className={`course-status${info.status === 'completed' ? ' is-complete' : ''}`}>{status}</p>
         </div>
         <div className="medication-actions">
-          <GlassButton className="text-button" type="button" onClick={() => void hearName()}>Hear it</GlassButton>
-          <GlassButton
+          <PlainButton className="text-button" type="button" onClick={() => void hearName()}>Hear it</PlainButton>
+          <PlainButton
             className="text-button"
             type="button"
             onClick={() => {
@@ -701,17 +701,17 @@ function MedicationCard({
             }}
           >
             {editing ? 'Cancel edit' : 'Edit pronunciation'}
-          </GlassButton>
+          </PlainButton>
           {confirming ? (
             <div className="delete-confirm" aria-label={`Delete ${medication.name}?`}>
               <span>Delete?</span>
-              <GlassButton className="text-button" type="button" onClick={() => setConfirming(false)}>Cancel</GlassButton>
-              <GlassButton className="danger-text" type="button" onClick={onDelete}>Confirm</GlassButton>
+              <PlainButton className="text-button" type="button" onClick={() => setConfirming(false)}>Cancel</PlainButton>
+              <PlainButton className="danger-text" type="button" onClick={onDelete}>Confirm</PlainButton>
             </div>
           ) : (
-            <GlassButton className="text-button delete-button" type="button" onClick={() => setConfirming(true)}>
+            <PlainButton className="text-button delete-button" type="button" onClick={() => setConfirming(true)}>
               Delete
-            </GlassButton>
+            </PlainButton>
           )}
         </div>
         {editing && (
@@ -727,9 +727,9 @@ function MedicationCard({
                 onChange={(event) => setSay(event.target.value)}
                 placeholder="Leave blank to use the built-in pronunciation"
               />
-              <GlassButton className="secondary-button hear-button" type="submit" disabled={saving}>
+              <PlainButton className="secondary-button hear-button" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
-              </GlassButton>
+              </PlainButton>
             </div>
           </form>
         )}
@@ -790,9 +790,9 @@ function MedicationsPage({
     <div className="medications-layout">
       <div className="medications-entry">
         {showAlertsOff && (
-          <GlassButton className="alerts-off-banner" type="button" onClick={onFixAlerts}>
+          <PlainButton className="alerts-off-banner" type="button" onClick={onFixAlerts}>
             Alerts are off, tap to fix
-          </GlassButton>
+          </PlainButton>
         )}
         <AddMedicationForm wakeTime={wakeTime} sleepTime={sleepTime} />
       </div>
@@ -825,47 +825,26 @@ function statusLabel(status: DoseLog['status']) {
 }
 
 function VoiceTestAction({
-  root,
   label,
   accessibleLabel,
   onClick,
   disabled = false,
 }: {
-  root: HTMLOListElement | null
   label: string
   accessibleLabel: string
   onClick: () => void
   disabled?: boolean
 }) {
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
-    const button = buttonRef.current
-    if (!button || !root || !('IntersectionObserver' in window)) {
-      setVisible(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(entry?.isIntersecting ?? false),
-      { root, rootMargin: '72px 0px' },
-    )
-    observer.observe(button)
-    return () => observer.disconnect()
-  }, [root])
-
   return (
-    <GlassButton
-      ref={buttonRef}
+    <PlainButton
       className="text-button"
       type="button"
-      surface={visible}
       onClick={onClick}
       aria-label={accessibleLabel}
       disabled={disabled}
     >
       {label}
-    </GlassButton>
+    </PlainButton>
   )
 }
 
@@ -931,7 +910,6 @@ function VoiceLab() {
   const [playing, setPlaying] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [testListElement, setTestListElement] = useState<HTMLOListElement | null>(null)
 
   useEffect(() => {
     let active = true
@@ -1067,14 +1045,14 @@ function VoiceLab() {
             value={sample}
             onChange={(event) => setSample(event.target.value)}
           />
-          <GlassButton
+          <PlainButton
             className="secondary-button hear-button"
             type="button"
             onClick={() => void play(sample)}
             disabled={playing || !sample.trim()}
           >
             Play
-          </GlassButton>
+          </PlainButton>
         </div>
       </div>
 
@@ -1082,7 +1060,7 @@ function VoiceLab() {
         <h4>Medicine pronunciation checks</h4>
         <p>Each respelling is the fallback spoken by the alarm.</p>
       </div>
-      <ol className="voice-test-list" ref={setTestListElement}>
+      <ol className="voice-test-list">
         {drugs.slice(0, 25).map((medicine) => (
           <li className="voice-test-row" key={medicine.name}>
             <div className="voice-test-name">
@@ -1091,14 +1069,12 @@ function VoiceLab() {
             </div>
             <div className="voice-test-actions">
               <VoiceTestAction
-                root={testListElement}
                 label="Play"
                 accessibleLabel={`Play ${medicine.name}`}
                 onClick={() => void play('', medicine)}
                 disabled={playing}
               />
               <VoiceTestAction
-                root={testListElement}
                 label="Copy entry"
                 accessibleLabel={`Copy entry for ${medicine.name}`}
                 onClick={() => void copyEntry(medicine)}
@@ -1165,7 +1141,7 @@ function DisplaySettingsSection() {
         <p className="field-label" id="glass-look-label">Glass look</p>
         <div className="display-size-options" role="group" aria-labelledby="glass-look-label">
           {(['tinted', 'clear'] as const).map((value) => (
-            <GlassButton
+            <PlainButton
               className="display-choice"
               key={value}
               type="button"
@@ -1174,7 +1150,7 @@ function DisplaySettingsSection() {
               onClick={() => void update('lens', value)}
             >
               {value === 'tinted' ? 'Tinted' : 'Clear'}
-            </GlassButton>
+            </PlainButton>
           ))}
         </div>
       </div>
@@ -1183,7 +1159,7 @@ function DisplaySettingsSection() {
         <p className="field-label" id="text-size-label">Text size</p>
         <div className="display-size-options" role="group" aria-labelledby="text-size-label">
           {textSizes.map(({ value, label }) => (
-            <GlassButton
+            <PlainButton
               className="display-choice"
               key={value}
               type="button"
@@ -1192,18 +1168,18 @@ function DisplaySettingsSection() {
               onClick={() => void update('textSize', value)}
             >
               {label}
-            </GlassButton>
+            </PlainButton>
           ))}
         </div>
       </div>
 
-      <GlassSwitch
+      <PlainSwitch
         checked={settings.motion === 'reduced'}
         label="Calm motion"
         description="Reduce movement and stop the call-screen bell."
         onChange={(checked) => void update('motion', checked ? 'reduced' : 'normal')}
       />
-      <GlassSwitch
+      <PlainSwitch
         checked={settings.glass === 'simple'}
         label="Simple look"
         description="Use solid surfaces instead of transparency and blur."
@@ -1284,9 +1260,9 @@ function SettingsPage({
           <h3 id="setup-permissions-heading">Setup and permissions</h3>
           <p>Review alerts, sound, and screen settings at any time.</p>
         </div>
-        <GlassButton className="secondary-button" type="button" onClick={onOpenSetup}>
+        <PlainButton className="secondary-button" type="button" onClick={onOpenSetup}>
           Setup and permissions
-        </GlassButton>
+        </PlainButton>
       </section>
 
       <section className="panel settings-section card" aria-labelledby="routine-heading">
@@ -1312,12 +1288,12 @@ function SettingsPage({
           <p>Medications and history stay on this device unless you export them.</p>
         </div>
         <div className="backup-actions">
-          <GlassButton className="secondary-button" type="button" onClick={() => void downloadBackup()}>
+          <PlainButton className="secondary-button" type="button" onClick={() => void downloadBackup()}>
             Export backup
-          </GlassButton>
-          <GlassButton className="secondary-button" type="button" onClick={() => fileInput.current?.click()}>
+          </PlainButton>
+          <PlainButton className="secondary-button" type="button" onClick={() => fileInput.current?.click()}>
             Import backup
-          </GlassButton>
+          </PlainButton>
           <input
             ref={fileInput}
             className="sr-only"
@@ -1389,20 +1365,20 @@ function CallScreen({ ringing }: { ringing: NonNullable<ReturnType<typeof getSta
     <div className="call-overlay" role="alertdialog" aria-modal="true" aria-labelledby="call-title" aria-describedby="call-subtitle">
       <div className="call-content pop-in">
         <div className="call-bell ring-wiggle">
-          <Glass width="100%" height="100%" edge={0.07} bend={-160}><BellIcon /></Glass>
+          <div className="orb"><BellIcon /></div>
         </div>
         <p id="call-subtitle" className="call-kicker">Medication reminder</p>
         <h2 id="call-title">Time to take <span>{ringing.names}</span></h2>
         <div className="call-actions">
-          <GlassButton ref={takenRef} className="call-taken" type="button" primary onClick={() => void takeDose()}>
+          <PlainButton ref={takenRef} className="call-taken" type="button" primary onClick={() => void takeDose()}>
             Taken
-          </GlassButton>
-          <GlassButton className="call-snooze" type="button" onClick={() => void snoozeDose()}>
+          </PlainButton>
+          <PlainButton className="call-snooze" type="button" onClick={() => void snoozeDose()}>
             Snooze 10 min
-          </GlassButton>
-          <GlassButton className="call-skip" type="button" onClick={() => void skipDose()}>
+          </PlainButton>
+          <PlainButton className="call-skip" type="button" onClick={() => void skipDose()}>
             Skip this dose
-          </GlassButton>
+          </PlainButton>
         </div>
       </div>
     </div>
