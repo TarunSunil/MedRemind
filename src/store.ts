@@ -1,3 +1,4 @@
+import { useCallback, useRef, useSyncExternalStore } from 'react'
 import type { AppState, DoseLog, Medication, OneOff, Ringing, Tab, Theme } from './types'
 import { addLog, delMed, getKv, getLogs, getMeds, putMed, setKv } from './db'
 
@@ -18,6 +19,26 @@ export const getState = () => state
 export const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+export const selectReady = (value: AppState) => value.ready
+export const selectMeds = (value: AppState) => value.meds
+export const selectLogs = (value: AppState) => value.logs
+export const selectTheme = (value: AppState) => value.theme
+export const selectTab = (value: AppState) => value.tab
+export const selectRinging = (value: AppState) => value.ringing
+
+export function useStoreSelector<T>(selector: (value: AppState) => T) {
+  const selectionRef = useRef<{ initialized: boolean; value: T }>({ initialized: false, value: undefined as T })
+  const getSelection = useCallback(() => {
+    const selected = selector(state)
+    if (selectionRef.current.initialized && Object.is(selectionRef.current.value, selected)) {
+      return selectionRef.current.value
+    }
+    selectionRef.current = { initialized: true, value: selected }
+    return selected
+  }, [selector])
+  return useSyncExternalStore(subscribe, getSelection, getSelection)
 }
 
 export function updateState(update: Partial<AppState>) {
