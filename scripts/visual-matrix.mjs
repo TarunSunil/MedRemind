@@ -45,7 +45,7 @@ try {
   const checkAxe = async (label, target = page) => {
     const violations = await target.evaluate(async () => {
       const { violations: findings } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
-      return findings.map(({ id, impact, nodes }) => ({ id, impact, count: nodes.length, examples: nodes.slice(0, 2).map((node) => node.target) }))
+      return findings.map(({ id, impact, nodes }) => ({ id, impact, count: nodes.length, examples: nodes.slice(0, 2).map((node) => { const element = document.querySelector(node.target[0]); return { target: node.target, html: node.html, summary: node.failureSummary, checks: node.any.map((check) => check.data), color: element && getComputedStyle(element).color, background: element && getComputedStyle(element).backgroundColor, theme: document.documentElement.dataset.theme } }) }))
     })
     console.log(JSON.stringify({ axe: label, violations }))
   }
@@ -67,6 +67,10 @@ try {
   await page.waitForSelector('#display-heading')
   await checkAxe('settings light')
   await page.screenshot({ path: 'output/playwright/settings-light-390.png', fullPage: true })
+  await page.evaluate(() => [...document.querySelectorAll('.display-choice')].find((button) => button.textContent.trim() === 'Large')?.click())
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  await checkAxe('settings light large')
+  await page.screenshot({ path: 'output/playwright/settings-light-large-390.png', fullPage: true })
   await page.evaluate(() => [...document.querySelectorAll('.display-choice')].find((button) => button.textContent.trim() === 'Dark')?.click())
   await new Promise((resolve) => setTimeout(resolve, 150))
   await page.screenshot({ path: 'output/playwright/settings-dark-390.png', fullPage: true })
@@ -74,8 +78,14 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 150))
   await page.screenshot({ path: 'output/playwright/settings-dark-largest-390.png', fullPage: true })
   await checkAxe('settings dark largest')
+  await page.evaluate(() => [...document.querySelectorAll('.tabs button')].find((button) => button.textContent.trim() === 'History')?.click())
+  await page.waitForSelector('.history-page')
+  await checkAxe('history dark largest')
+  await page.screenshot({ path: 'output/playwright/history-dark-largest-390.png', fullPage: true })
   await page.evaluate(() => [...document.querySelectorAll('.tabs button')].find((button) => button.textContent.trim() === 'Meds')?.click())
   await page.waitForSelector('.hero-shell')
+  await checkAxe('medications dark largest')
+  await page.screenshot({ path: 'output/playwright/medications-dark-largest-390.png', fullPage: true })
   await page.click('.hero-core .btn')
   await page.waitForSelector('#medication-name')
   await checkAxe('add sheet dark largest')
@@ -114,7 +124,7 @@ try {
   await reminderPage.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
   await checkAxe('reminder', reminderPage)
   await reminderPage.screenshot({ path: 'output/playwright/reminder-390.png' })
-  console.log('Saved 11 visual review screenshots under output/playwright/.')
+  console.log('Saved 16 visual review screenshots under output/playwright/.')
 } finally {
   await browser.close()
 }
