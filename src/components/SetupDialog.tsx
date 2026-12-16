@@ -3,6 +3,7 @@ import { getKv } from '../db'
 import { PlainButton, PlainSwitch } from './Controls'
 import { setKeepScreenOn } from '../engine'
 import { shouldShowSetup, type SetupNotificationState } from '../lib/setup'
+import { Check } from '@phosphor-icons/react/dist/csr/Check'
 
 export default function SetupDialog({
   open,
@@ -135,7 +136,7 @@ export default function SetupDialog({
             {permission !== 'unsupported' && (
               <li className="setup-step">
                 <span className={`setup-number${permission === 'granted' || continueWithoutNotifications ? ' is-done' : ''}`} aria-hidden="true">
-                  {permission === 'granted' || continueWithoutNotifications ? '✓' : '1'}
+                  {permission === 'granted' || continueWithoutNotifications ? <Check weight="light" aria-label="Done" /> : '1'}
                 </span>
                 <div className="setup-step-content">
                   <h3>Allow notifications</h3>
@@ -173,7 +174,7 @@ export default function SetupDialog({
             )}
             <li className="setup-step">
               <span className={`setup-number${soundTested ? ' is-done' : ''}`} aria-hidden="true">
-                {soundTested ? '✓' : permission === 'unsupported' ? '1' : '2'}
+                {soundTested ? <Check weight="light" aria-label="Done" /> : permission === 'unsupported' ? '1' : '2'}
               </span>
               <div className="setup-step-content">
                 <h3>Test sound and voice</h3>
@@ -192,7 +193,7 @@ export default function SetupDialog({
             </li>
             <li className="setup-step setup-switch-step">
               <span className={`setup-number${keepOn ? ' is-done' : ''}`} aria-hidden="true">
-                {keepOn ? '✓' : '3'}
+                {keepOn ? <Check weight="light" aria-label="Done" /> : '3'}
               </span>
               <PlainSwitch
                 checked={keepOn}
@@ -203,7 +204,7 @@ export default function SetupDialog({
             </li>
           </ol>
           <p className="setup-tip">To install the app, open the Chrome menu and choose Install app.</p>
-          {allSet && <p className="inline-message" role="status">All set ✓</p>}
+          {allSet && <p className="inline-message" role="status"><Check weight="light" aria-hidden="true" /> All set</p>}
           {message && <p className="inline-message" role="status">{message}</p>}
           <div className="setup-dialog-actions">
             <PlainButton className="text-button" type="button" onClick={onLater}>Later</PlainButton>

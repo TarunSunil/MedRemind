@@ -8,10 +8,12 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint",
+    "lint": "oxlint src scripts",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@phosphor-icons/react": "^2.1.10",
     "idb": "^8.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

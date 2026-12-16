@@ -121,7 +121,10 @@ export default function SettingsPage({
         </p>
       </section>
 
-      <VoiceLab />
+      <details className="settings-section settings-disclosure">
+        <summary><span>Voice Lab</span><span className="sub">Pronunciation and speech preferences</span></summary>
+        <VoiceLab />
+      </details>
 
       <section className="panel honest-limit card" aria-labelledby="limit-heading">
         <h3 id="limit-heading">About web reminders</h3>

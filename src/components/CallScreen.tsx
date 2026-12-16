@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { PlainButton } from './Controls'
 import { skipDose, snoozeDose, takeDose } from '../engine'
 import type { Ringing } from '../types'
+import { Check } from '@phosphor-icons/react/dist/csr/Check'
+import { Clock } from '@phosphor-icons/react/dist/csr/Clock'
 export function BellIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -63,16 +65,16 @@ export default function CallScreen({ ringing }: { ringing: Ringing }) {
   return (
     <div className="call-overlay" role="alertdialog" aria-modal="true" aria-labelledby="call-title" aria-describedby="call-subtitle">
       <div className="call-content">
-        <div className="call-bell">
-          <div className="orb"><BellIcon /></div>
+        <div>
+          <p id="call-subtitle" className="call-kicker">Medication reminder</p>
+          <time className="call-time num">{new Date(ringing.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>
+          <h2 id="call-title">Time to take {ringing.names}</h2>
         </div>
-        <p id="call-subtitle" className="call-kicker">Medication reminder</p>
-        <h2 id="call-title">Time to take <span>{ringing.names}</span></h2>
         <div className="call-actions">
           <PlainButton ref={takenRef} className="call-taken" type="button" primary onClick={() => void takeDose()}>
-            Taken
+            <Check size={28} weight="light" /> Taken
           </PlainButton>
-          <PlainButton className="call-snooze" type="button" onClick={() => void snoozeDose()}>
+          <PlainButton className="call-snooze" type="button" onClick={() => void snoozeDose()}><Clock size={24} />
             Snooze 10 min
           </PlainButton>
           <PlainButton className="call-skip" type="button" onClick={() => void skipDose()}>

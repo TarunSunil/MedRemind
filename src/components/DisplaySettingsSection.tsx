@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { PlainButton, PlainSwitch } from './Controls'
 import { DEFAULT_DISPLAY_SETTINGS, loadDisplaySettings, saveDisplaySetting, type DisplaySettingKey, type DisplaySettings, type TextSize } from '../lib/displaySettings'
+import { selectTheme, setTheme, useStoreSelector } from '../store'
 export default function DisplaySettingsSection() {
   const [settings, setSettings] = useState<DisplaySettings>(DEFAULT_DISPLAY_SETTINGS)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const theme = useStoreSelector(selectTheme)
 
   useEffect(() => {
     let active = true
@@ -71,24 +73,6 @@ export default function DisplaySettingsSection() {
       </div>
 
       <div className="text-size-setting">
-        <p className="field-label" id="glass-look-label">Glass look</p>
-        <div className="display-size-options" role="group" aria-labelledby="glass-look-label">
-          {(['tinted', 'clear'] as const).map((value) => (
-            <PlainButton
-              className="display-choice"
-              key={value}
-              type="button"
-              aria-pressed={settings.lens === value}
-              selected={settings.lens === value}
-              onClick={() => void update('lens', value)}
-            >
-              {value === 'tinted' ? 'Tinted' : 'Clear'}
-            </PlainButton>
-          ))}
-        </div>
-      </div>
-
-      <div className="text-size-setting">
         <p className="field-label" id="text-size-label">Text size</p>
         <div className="display-size-options" role="group" aria-labelledby="text-size-label">
           {textSizes.map(({ value, label }) => (
@@ -102,6 +86,17 @@ export default function DisplaySettingsSection() {
             >
               {label}
             </PlainButton>
+          ))}
+        </div>
+      </div>
+
+      <div className="text-size-setting">
+        <p className="field-label" id="theme-label">Theme</p>
+        <div className="display-size-options" role="group" aria-labelledby="theme-label">
+          {(['system', 'light', 'dark'] as const).map((value) => (
+            <PlainButton className="display-choice" key={value} type="button" aria-pressed={theme === value} selected={theme === value} onClick={() => {
+              void setTheme(value).then(() => setError('')).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not save the theme.'))
+            }}>{value[0].toUpperCase() + value.slice(1)}</PlainButton>
           ))}
         </div>
       </div>

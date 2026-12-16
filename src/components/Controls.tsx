@@ -14,7 +14,7 @@ export const PlainButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
         aria-pressed={props['aria-pressed'] ?? (selected ? true : undefined)}
         {...props}
       >
-        <span className="gbtn-label">{selected && <span aria-hidden="true">✓ </span>}{children}</span>
+        <span className="gbtn-label">{children}</span>
       </button>
     )
   },

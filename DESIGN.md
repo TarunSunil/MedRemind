@@ -1,35 +1,36 @@
 # MedReminder design system
 
-## Surface and use
+## Product character
 
-MedReminder is an operate-first reminder tool used primarily on phones. People add medication courses, respond to reminders, review dose history, and manage their data locally. Keep medication details and recovery actions easy to scan and reach; preserve the existing scheduling, alarm, and IndexedDB behavior.
+MedReminder is a calm, high-trust medication reminder for people who need schedules and dose outcomes to stay easy to see. The interface uses the restraint of a premium product site: generous space, clear sections, divided rows, one cobalt accent, and direct language. Accessibility takes priority over decoration.
 
-## Visual language
-
-Use the approved Liquid Glass direction: glass is reserved for floating controls, including navigation, buttons, chips, switches, sheets, and call actions. Medication forms, cards, lists, and settings content stay solid and readable. Put glass over the app's soft multicolour backdrop or coloured content glows, never over another glass surface.
-
-Tinted glass is the default for legibility; Settings also offers Clear. Chromium uses the React Bits refraction renderer, while Firefox and Safari use its frosted fallback. Simple look and system preferences for reduced transparency or increased contrast replace glass with solid surfaces.
+## Tokens
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| Page background | `#E8F4F1` | `#06100E` |
-| Content card | `#FFFFFF` | `#142320` |
-| Main text | `#0B1A16` | `#F2FAF7` |
-| Muted text | `#35504A` | `#BFD3CD` |
-| Accent | `#0A6355` | `#4FD1B8` |
-| Call backdrop | Vivid teal, blue, purple, and amber glow | Vivid teal, blue, purple, and amber glow |
+| Page | `#eceef2` | `#0a0c10` |
+| Surface | `#ffffff` | `#141820` |
+| Raised surface | `#f5f6f8` | `#1a1f29` |
+| Ink | `#0d1117` | `#f2f4f7` |
+| Muted ink | `#434b59` | `#a9b1bf` |
+| Accent | `#1f46d4` | `#8aa6ff` |
+| Missed | `#b3261e` | `#ff9b90` |
+| Reminder backdrop | `#06080b` | `#06080b` |
 
-Use system sans-serif fonts. The default Large setting uses a 20px root size; users can choose Larger or Largest. Keep body text at weight 500 or higher, line height at least 1.5, visible focus, and controls at least 3.5rem tall. Navigation labels may reduce at Larger and Largest to remain unbroken on narrow screens.
+Use Geist Variable, self-hosted from the Latin variable font. Use Phosphor React icons at Light weight. Times use tabular numerals. Large, Larger, and Largest use 125%, 150%, and 175% root sizing (20px, 24px, and 28px on the default browser base).
 
-## Layout and interaction
+## Layout and surfaces
 
-- On phones and tablets, keep the same navigation in a floating bottom glass bar with a fading scroll edge; at desktop widths, place it in the header.
-- Keep forms, medication lists, history, and settings in solid cards with dark-on-light or light-on-dark text and subtle colour glows.
-- Present first-run permissions and sound setup in a native modal dialog, as a bottom sheet on phones and a centered sheet on desktop.
-- Keep reminder calls full-viewport with a vivid moving backdrop, a large medication name, and glass Taken, Snooze, and Skip actions.
-- Honor System, Light, and Dark themes, reduced motion, reduced transparency, high contrast, and the user's saved text and lens preferences.
-- Keep medication records and dose history in IndexedDB. Export and import use a versioned JSON backup.
+- The Medications view starts with a double-bezel next-reminder hero, then Today and Your medicines as divided lists.
+- Medication entry and medicine actions use solid bottom sheets. History is grouped by day and reveals at most 100 rows at a time. Settings uses solid segmented choices and divided settings rows.
+- The reminder view is near-black with a large time and three clear actions.
+- The floating tab bar is the only glass surface. Light quality is the default and uses a single CSS blur. Full quality is an opt-in SVG refraction variant that drops to Light when scrolling misses the device frame budget. Simple look removes blur.
+- Content cards, dialogs, and controls stay solid. The accent is cobalt; red is reserved for missed doses and destructive actions. Do not add teal, mint, purple, glow shadows, or mesh backgrounds.
 
-## Assets
+## Motion and accessibility
 
-`public/icon.svg` is the source bell mark. PWA PNGs, the Apple touch icon, and favicon are generated from it with `@vite-pwa/assets-generator`; no other raster imagery is used.
+Use transform and opacity for motion, with a calm easing curve and a short hero rise. Respect `prefers-reduced-motion` and Calm motion. Keep tap targets at least 3.5rem tall, labels visible, keyboard focus clear, contrast high, and text wrapping readable at 320px and at the Largest size. A status always includes a word and icon, never color alone.
+
+## Data and assets
+
+Medication courses and dose history stay in IndexedDB. Export and import use the versioned JSON backup. `public/fonts/geist-latin-wght-normal.woff2` is the self-hosted font. The PWA icons remain generated from `public/icon.svg`.

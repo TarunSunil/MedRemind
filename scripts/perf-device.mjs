@@ -15,11 +15,12 @@ try {
     const open = indexedDB.open('medreminder', 1)
     await new Promise((resolve, reject) => { open.onsuccess = resolve; open.onerror = reject })
     const db = open.result
-    const tx = db.transaction('meds', 'readwrite')
+    const tx = db.transaction(['meds', 'kv'], 'readwrite')
     const store = tx.objectStore('meds')
     const names = ['Cetirizine', 'Metformin', 'Vitamin D', 'Losartan', 'Aspirin', 'Atorvastatin', 'Omeprazole', 'Calcium']
     const date = new Date().toISOString().slice(0, 10)
     names.forEach((name, index) => store.put({ id: `device-perf-${index}`, name, times: ['08:00', '13:00', '20:00'], startDate: date, durationDays: 30, createdAt: Date.now() }))
+    tx.objectStore('kv').put(true, 'setupDone')
     await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = reject })
   })
   await page.reload({ waitUntil: 'networkidle2' })

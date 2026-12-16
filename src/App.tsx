@@ -1,14 +1,17 @@
 import {
+  lazy,
+  Suspense,
+  startTransition,
   useCallback,
   useEffect,
   useState,
 } from 'react'
 import { getKv, setKv } from './db'
-import SetupDialog from './components/SetupDialog'
 import MedicationsPage from './components/MedicationsPage'
-import HistoryPage from './components/HistoryPage'
-import SettingsPage from './components/SettingsPage'
-import CallScreen from './components/CallScreen'
+const HistoryPage = lazy(() => import('./components/HistoryPage'))
+const SettingsPage = lazy(() => import('./components/SettingsPage'))
+const CallScreen = lazy(() => import('./components/CallScreen'))
+const SetupDialog = lazy(() => import('./components/SetupDialog'))
 import TabBar from './components/TabBar'
 import {
   initializeAlarmEngine,
@@ -24,41 +27,21 @@ import {
   selectReady,
   selectRinging,
   selectTab,
-  selectTheme,
   setTab,
-  setTheme,
   useStoreSelector,
 } from './store'
-import type { Tab, Theme } from './types'
 
-function Header({
-  active,
-  onChange,
-  theme,
-  onThemeChange,
-}: {
-  active: Tab
-  onChange: (tab: Tab) => void
-  theme: Theme
-  onThemeChange: (theme: Theme) => void
-}) {
+function Header() {
+  const today = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(STARTUP_DATE)
   return (
-    <header className="app-header">
-      <h1>Medication reminders</h1>
-      <div className="header-controls">
-        <TabBar active={active} onChange={onChange} />
-        <label className="theme-picker">
-          <span>Theme</span>
-          <select value={theme} onChange={(event) => onThemeChange(event.target.value as Theme)}>
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
-      </div>
+    <header className="app-header top">
+      <span className="mark">MedReminder</span>
+      <time className="date num">{today}</time>
     </header>
   )
 }
+
+const STARTUP_DATE = new Date()
 
 function currentNotificationPermission(): NotificationPermission | 'unsupported' {
   return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
@@ -74,7 +57,6 @@ function wasSetupDismissedThisSession() {
 
 function App() {
   const ready = useStoreSelector(selectReady)
-  const theme = useStoreSelector(selectTheme)
   const tab = useStoreSelector(selectTab)
   const ringing = useStoreSelector(selectRinging)
   const [wakeTime, setWakeTime] = useState('07:00')
@@ -269,15 +251,6 @@ function App() {
     }
   }
 
-  async function updateTheme(theme: Theme) {
-    try {
-      await setTheme(theme)
-      setAppError('')
-    } catch (reason) {
-      setAppError(reason instanceof Error ? reason.message : 'Could not save your theme preference.')
-    }
-  }
-
   if (!ready || !startupResolved) {
     return (
       <div className="loading-shell" aria-label="Loading medication reminders" role="status">
@@ -296,12 +269,7 @@ function App() {
   return (
     <div className="app-shell">
       {!setupOpen && (
-        <Header
-          active={tab}
-          onChange={setTab}
-          theme={theme}
-          onThemeChange={(theme) => void updateTheme(theme)}
-        />
+        <Header />
       )}
       <main className="app-main">
         {!setupOpen && (
@@ -316,22 +284,22 @@ function App() {
                 onFixAlerts={openSetup}
               />
             )}
-            {tab === 'history' && <HistoryPage />}
+            {tab === 'history' && <Suspense fallback={<p className="muted">Opening history…</p>}><HistoryPage /></Suspense>}
             {tab === 'settings' && (
-              <SettingsPage
+              <Suspense fallback={<p className="muted">Opening settings…</p>}><SettingsPage
                 wakeTime={wakeTime}
                 sleepTime={sleepTime}
                 onWakeChange={(value) => void updateRoutine('wakeTime', value)}
                 onSleepChange={(value) => void updateRoutine('sleepTime', value)}
                 storageProtected={storageProtected}
                 onOpenSetup={openSetup}
-              />
+              /></Suspense>
             )}
           </>
         )}
       </main>
       {setupOpen && (
-        <SetupDialog
+        <Suspense fallback={<div className="setup-loading" role="status">Opening setup…</div>}><SetupDialog
           open
           setupDone={setupDone}
           permission={notificationPermission}
@@ -342,9 +310,10 @@ function App() {
           onContinueWithoutNotifications={chooseContinueWithoutNotifications}
           onComplete={completeSetup}
           onLater={dismissSetupForSession}
-        />
+        /></Suspense>
       )}
-      {ringing && <CallScreen key={`${ringing.at}-${ringing.startedAt}`} ringing={ringing} />}
+      {ringing && <Suspense fallback={null}><CallScreen key={`${ringing.at}-${ringing.startedAt}`} ringing={ringing} /></Suspense>}
+      {!setupOpen && <TabBar active={tab} onChange={(nextTab) => startTransition(() => setTab(nextTab))} />}
     </div>
   )
 }

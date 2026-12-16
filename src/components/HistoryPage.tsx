@@ -1,6 +1,10 @@
-import { memo, useMemo, type CSSProperties } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { useStoreSelector, selectLogs } from '../store'
 import type { DoseLog } from '../types'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { Clock } from '@phosphor-icons/react/dist/csr/Clock'
+import { MinusCircle } from '@phosphor-icons/react/dist/csr/MinusCircle'
+import { XCircle } from '@phosphor-icons/react/dist/csr/XCircle'
 function dateLabel(timestamp: number) {
   const date = new Date(timestamp)
   const today = new Date()
@@ -24,6 +28,11 @@ function statusLabel(status: DoseLog['status']) {
   }[status]
 }
 
+function StatusIcon({ status }: { status: DoseLog['status'] }) {
+  const Icon = { TAKEN: CheckCircle, SKIPPED: XCircle, SNOOZED: Clock, MISSED: MinusCircle }[status]
+  return <Icon aria-hidden="true" size={19} weight="light" />
+}
+
 
 const HistoryLogRow = memo(function HistoryLogRow({ log }: { log: DoseLog }) {
   return (
@@ -32,21 +41,22 @@ const HistoryLogRow = memo(function HistoryLogRow({ log }: { log: DoseLog }) {
         <strong>{log.medName}</strong>
         <span>{new Date(log.scheduledAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
       </div>
-      <span className={`dose-status status-${log.status.toLowerCase()}`}>{statusLabel(log.status)}</span>
+      <span className={`dose-status status-${log.status.toLowerCase()}`}><StatusIcon status={log.status} />{statusLabel(log.status)}</span>
     </li>
   )
 })
 
 export default function HistoryPage() {
   const logs = useStoreSelector(selectLogs)
+  const [visibleCount, setVisibleCount] = useState(100)
   const groups = useMemo(() => {
     const result = new Map<string, DoseLog[]>()
-    logs.forEach((log) => {
+    logs.slice(0, visibleCount).forEach((log) => {
       const key = new Date(log.scheduledAt).toDateString()
       result.set(key, [...(result.get(key) ?? []), log])
 })
     return [...result.entries()]
-  }, [logs])
+  }, [logs, visibleCount])
 
   return (
     <section className="history-page" aria-labelledby="history-heading">
@@ -63,11 +73,10 @@ export default function HistoryPage() {
         </div>
       ) : (
         <div className="history-groups">
-          {groups.map(([key, dayLogs], index) => (
+          {groups.map(([key, dayLogs]) => (
             <section
               className="history-group card"
               key={key}
-              style={{ '--i': index } as CSSProperties}
               aria-label={dateLabel(dayLogs[0].scheduledAt)}
             >
               <h3>{dateLabel(dayLogs[0].scheduledAt)}</h3>
@@ -80,6 +89,7 @@ export default function HistoryPage() {
           ))}
         </div>
       )}
+      {logs.length > visibleCount && <button type="button" className="ghost show-earlier" onClick={() => setVisibleCount((count) => count + 100)}>Show earlier</button>}
     </section>
   )
 }

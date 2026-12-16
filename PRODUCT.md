@@ -32,7 +32,9 @@ The primary usage context is a phone browser or installed web app. Users add med
 ## Brand Commitments
 
 - Product name: MedReminder.
-- Preserve the supplied Liquid Glass direction: glass is for controls; content stays solid and readable.
+- Use a premium product-site language with cool silver pages, white surfaces, ink, and cobalt accent. Geist and Phosphor Light icons keep the interface clear and restrained.
+- Keep the floating tab bar as the only glass surface. Light quality is the default; Full refraction is optional and governed by scroll performance. Simple look removes blur.
+- Show the next dose prominently, with Today and medicines as divided lists. Keep forms and medicine actions in solid bottom sheets.
 
 ## Evidence on Hand
 
