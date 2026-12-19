@@ -34,4 +34,5 @@ html[data-glass='simple'] .bar-light::before{display:none}html[data-glass='simpl
 
 /* Keep the Android gesture/navigation inset painted with the app theme. */
 html,body{background:var(--bg);min-height:100svh}
-#root,.app-shell{min-height:100svh}
+#root{min-height:calc(100svh + env(safe-area-inset-bottom,0px));background:var(--bg)}
+.app-shell{height:calc(100dvh + env(safe-area-inset-bottom,0px));min-height:calc(100svh + env(safe-area-inset-bottom,0px));background:var(--bg)}
