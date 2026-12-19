@@ -3,8 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#eceef2" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0c10" media="(prefers-color-scheme: dark)" />
+    <meta id="theme-color" name="theme-color" content="#eceef2" />
     <meta name="description" content="Private medication reminders that stay on your device." />
     <link rel="icon" href="./favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" sizes="any" />
@@ -12,6 +11,11 @@
     <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       const root = document.documentElement
+      const themeColor = document.getElementById('theme-color')
+      const applyThemeColor = () => {
+        const dark = root.dataset.theme === 'dark' || (root.dataset.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        themeColor?.setAttribute('content', dark ? '#0a0c10' : '#eceef2')
+      }
       try {
         root.dataset.theme = localStorage.getItem('theme') || 'system'
         const textSize = localStorage.getItem('textSize')
@@ -21,9 +25,13 @@
         if (localStorage.getItem('glass') === 'simple') root.dataset.glass = 'simple'
         const glassQuality = localStorage.getItem('glassQuality')
         root.dataset.glassQuality = glassQuality === 'full' ? 'full' : 'light'
+        applyThemeColor()
+        new MutationObserver(applyThemeColor).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyThemeColor)
       } catch {
         root.dataset.theme = 'system'
         root.dataset.text = 'lg'
+        applyThemeColor()
       }
     </script>
     <title>MedReminder</title>
