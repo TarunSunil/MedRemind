@@ -12,6 +12,7 @@ const HistoryPage = lazy(() => import('./components/HistoryPage'))
 const SettingsPage = lazy(() => import('./components/SettingsPage'))
 const CallScreen = lazy(() => import('./components/CallScreen'))
 const SetupDialog = lazy(() => import('./components/SetupDialog'))
+import Pager from './components/Pager'
 import TabBar from './components/TabBar'
 import {
   initializeAlarmEngine,
@@ -72,6 +73,7 @@ function App() {
   const [notificationsWereGranted, setNotificationsWereGranted] = useState(false)
   const [startupResolved, setStartupResolved] = useState(false)
   const [cachedReminder] = useState(readCachedNextReminder)
+  const [warm, setWarm] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -133,6 +135,7 @@ function App() {
         setStorageProtected(existingProtection)
         setStartupResolved(true)
         cancelIdle = scheduleIdleTask(() => {
+          setWarm(true)
           if (!active) return
           const persistTask = existingProtection
             ? Promise.resolve(true)
@@ -271,21 +274,24 @@ function App() {
       {!setupOpen && (
         <Header />
       )}
-      <main className="app-main">
-        {!setupOpen && (
-          <>
-            {startupError && <p className="startup-error" role="alert">{startupError}</p>}
-            {appError && <p className="startup-error" role="alert">{appError}</p>}
-            {tab === 'medications' && (
+      {!setupOpen && startupError && <p className="startup-error app-banner" role="alert">{startupError}</p>}
+      {!setupOpen && appError && <p className="startup-error app-banner" role="alert">{appError}</p>}
+      {!setupOpen && (
+        <Pager
+          active={tab}
+          onSettle={(next) => startTransition(() => setTab(next))}
+          onFirstTouch={() => setWarm(true)}
+          panes={{
+            medications: (
               <MedicationsPage
                 wakeTime={wakeTime}
                 sleepTime={sleepTime}
                 showAlertsOff={setupDone && notificationsWereGranted && notificationPermission !== 'granted'}
                 onFixAlerts={openSetup}
               />
-            )}
-            {tab === 'history' && <Suspense fallback={<p className="muted">Opening history…</p>}><HistoryPage /></Suspense>}
-            {tab === 'settings' && (
+            ),
+            history: warm || tab === 'history' ? <Suspense fallback={<p className="muted">Opening history…</p>}><HistoryPage /></Suspense> : null,
+            settings: warm || tab === 'settings' ? (
               <Suspense fallback={<p className="muted">Opening settings…</p>}><SettingsPage
                 wakeTime={wakeTime}
                 sleepTime={sleepTime}
@@ -294,10 +300,10 @@ function App() {
                 storageProtected={storageProtected}
                 onOpenSetup={openSetup}
               /></Suspense>
-            )}
-          </>
-        )}
-      </main>
+            ) : null,
+          }}
+        />
+      )}
       {setupOpen && (
         <Suspense fallback={<div className="setup-loading" role="status">Opening setup…</div>}><SetupDialog
           open

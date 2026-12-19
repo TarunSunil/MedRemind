@@ -81,12 +81,13 @@ try {
         if (time < end) requestAnimationFrame(step)
         else resolve()
       }
-      window.scrollTo(0, 0)
+      const pane = document.querySelector('.pane:not([inert])')
+      pane?.scrollTo(0, 0)
       requestAnimationFrame(step)
       let offset = 0
       const scroll = () => {
-        offset = (offset + 8) % Math.max(1, document.documentElement.scrollHeight - innerHeight)
-        window.scrollTo(0, offset)
+        offset = (offset + 8) % Math.max(1, (pane?.scrollHeight ?? 1) - (pane?.clientHeight ?? 0))
+        pane?.scrollTo(0, offset)
         if (performance.now() < end) setTimeout(scroll, 16)
       }
       scroll()

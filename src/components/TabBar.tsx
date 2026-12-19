@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { scheduleIdleTask } from '../lib/idle'
 import { saveDisplaySetting } from '../lib/displaySettings'
@@ -35,44 +35,15 @@ const subscribeQuality = (listener: () => void) => {
 const getQuality = () => qualitySnapshot
 
 function Tabs({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
-  const navRef = useRef<HTMLElement | null>(null)
-  const [indicator, setIndicator] = useState({ left: 0 })
-  useLayoutEffect(() => {
-    const nav = navRef.current
-    if (!nav) return
-    let frame = 0
-    const measure = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const selected = nav.querySelector<HTMLElement>('[aria-current="page"]')
-        if (!selected) return
-        const navBounds = nav.getBoundingClientRect()
-        const selectedBounds = selected.getBoundingClientRect()
-        setIndicator({ left: selectedBounds.left - navBounds.left })
-      })
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(nav)
-    window.addEventListener('resize', measure, { passive: true })
-    const textObserver = new MutationObserver(measure)
-    textObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text'] })
-    measure()
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      textObserver.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [active])
-
   const tabs = [
     { id: 'medications' as const, label: 'Medications', Icon: Pill },
     { id: 'history' as const, label: 'History', Icon: ClockCounterClockwise },
     { id: 'settings' as const, label: 'Settings', Icon: Gear },
   ]
   return (
-    <nav ref={navRef} className="primary-nav-content tabs" aria-label="Main navigation">
-      <span className="nav-indicator tab-ind" aria-hidden="true" style={{ transform: `translateX(${indicator.left}px)` }} />
+    <nav className="primary-nav-content tabs" aria-label="Main navigation">
+      {/* position comes from the --pager CSS variable, written by Pager while the user swipes */}
+      <span className="nav-indicator tab-ind" aria-hidden="true" />
       {tabs.map((tab) => (
         <button className={`nav-tab springy${active === tab.id ? ' is-active' : ''}`} key={tab.id} type="button" aria-label={tab.id === 'medications' ? 'Meds (Medications)' : undefined} aria-current={active === tab.id ? 'page' : undefined} onClick={() => onChange(tab.id)}>
           <tab.Icon aria-hidden="true" weight="light" />
@@ -142,13 +113,13 @@ export default function TabBar({ active, onChange }: { active: Tab; onChange: (t
       lastScroll = performance.now()
       if (!monitorFrame && refreshInterval !== undefined) monitorFrame = requestAnimationFrame(monitor)
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true })
     return () => {
       active = false
       idleCancel()
       cancelAnimationFrame(calibrationFrame)
       cancelAnimationFrame(monitorFrame)
-      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scroll', onScroll, true)
       calibration.remove()
     }
   }, [wantsFull, qualityState])

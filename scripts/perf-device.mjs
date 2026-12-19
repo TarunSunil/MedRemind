@@ -110,7 +110,7 @@ try {
     const interval = deltas[Math.floor(deltas.length / 2)]
     const frames = []
     const end = performance.now() + 3000
-    await new Promise((resolve) => { let last; const sample = (time) => { if (last !== undefined) frames.push(time - last); last = time; window.scrollBy(0, 5); if (time < end) requestAnimationFrame(sample); else resolve() }; requestAnimationFrame(sample) })
+    await new Promise((resolve) => { let last; const sample = (time) => { if (last !== undefined) frames.push(time - last); last = time; (document.querySelector('.pane:not([inert])') ?? window).scrollBy(0, 5); if (time < end) requestAnimationFrame(sample); else resolve() }; requestAnimationFrame(sample) })
     const sorted = [...frames].sort((a, b) => a - b)
     return { refreshHz: +(1000 / interval).toFixed(1), avgFps: +(1000 / (frames.reduce((sum, value) => sum + value, 0) / frames.length)).toFixed(1), p95Ms: +sorted[Math.floor(sorted.length * .95)].toFixed(2), droppedFrames: frames.filter((value) => value > interval * 1.5).length, totalFrames: frames.length, glass: document.querySelectorAll('.glass-surface').length }
   })
